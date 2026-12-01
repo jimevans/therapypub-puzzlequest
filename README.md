@@ -472,7 +472,12 @@ every pull request and on every push to `main`:
 - **Dependency audit:** fails on any advisory of moderate severity or higher
   in the production dependencies (`npm audit --omit=dev`). Advisories that
   affect only development tools, such as linters and test runners, are
-  reported in the job's log but don't fail the build.
+  reported in the job's log but don't fail the build. To keep that report
+  clear, the root `package.json` overrides `mocha`'s `glob` and `minimatch`,
+  and `readdir-glob`'s `minimatch`, with versions free of their
+  denial-of-service advisories (GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249).
+  The browser tests depend on them through WebdriverIO. Remove those
+  overrides once `mocha` and `readdir-glob` accept `minimatch` 11.
 
 Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly
 update PRs for npm packages and GitHub Actions. Minor and patch npm updates
