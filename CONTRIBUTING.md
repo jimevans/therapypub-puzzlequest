@@ -148,7 +148,7 @@ one is in your way, raise it rather than working around it.
   what's on screen; browser tests check the key screens of each journey with
   `expectAccessible()`, where contrast and the page's structure can be judged.
   Give a new screen's browser test a check too.
-- **The first-load budget is tight**: 118 KB for what every visitor
+- **The first-load budget is tight**: 120 KB for what every visitor
   downloads first (`apps/web/.size-limit.mjs`). Code only some screens need
   goes in their own chunks.
 

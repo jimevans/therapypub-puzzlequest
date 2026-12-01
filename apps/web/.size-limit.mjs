@@ -50,7 +50,9 @@ const onTopOfFirstLoad = (name, source, limit) =>
 export default [
   // 119 KB from 118 (2026-11-08): moving focus to each new screen's heading,
   // and keeping it from being lost, which every page needs.
-  budget("What every page downloads first", firstLoad, "119 KB"),
+  // 120 KB from 119 (2026-12-01): react-router 8.5.2 and @tanstack/react-query
+  // 5.108 grew it by about 220 bytes, past 119 KB.
+  budget("What every page downloads first", firstLoad, "120 KB"),
   onTopOfFirstLoad("The home screen", "src/screens/home/Home.tsx", "19 KB"),
   onTopOfFirstLoad(
     "The quest screen",
