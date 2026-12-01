@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router";
 import { api, dataOrThrow } from "../../api";
@@ -75,7 +75,7 @@ export function Home() {
 
   return (
     <>
-      <title>Your quests · PuzzleQuest</title>
+      <title>Your quests · Quest Offscreen</title>
       {user && !user.emailVerified && (
         <EmailReminder userName={user.userName} />
       )}

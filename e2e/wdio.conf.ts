@@ -46,7 +46,7 @@ async function waitForServer(): Promise<void> {
 }
 
 /** The video the fake camera plays: one frame, a QR code, over and over. */
-const FAKE_CAMERA_VIDEO = path.join(tmpdir(), "puzzlequest-e2e-camera.y4m");
+const FAKE_CAMERA_VIDEO = path.join(tmpdir(), "questoffscreen-e2e-camera.y4m");
 
 /**
  * Writes the fake camera's video, in the uncompressed format Chrome reads.

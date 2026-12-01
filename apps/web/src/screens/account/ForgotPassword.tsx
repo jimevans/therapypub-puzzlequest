@@ -21,7 +21,7 @@ export function ForgotPassword() {
 
   return (
     <>
-      <title>Forgot password · PuzzleQuest</title>
+      <title>Forgot password · Quest Offscreen</title>
       <h1>Forgot password</h1>
       {request.isSuccess ? (
         <div id="sent" className={styles.outcome}>

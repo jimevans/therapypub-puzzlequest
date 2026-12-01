@@ -129,7 +129,7 @@ describe("the routes", () => {
     expect(
       await screen.findByRole("heading", { name: "The screen" })
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: "PuzzleQuest" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Quest Offscreen" })).toBeVisible();
   });
 
   it.each([
@@ -244,7 +244,7 @@ describe("the routes", () => {
 
     await screen.findByRole("heading", { name: "The board" });
     expect(
-      screen.queryByRole("link", { name: "PuzzleQuest" })
+      screen.queryByRole("link", { name: "Quest Offscreen" })
     ).not.toBeInTheDocument();
   });
 

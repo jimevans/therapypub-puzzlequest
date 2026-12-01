@@ -59,7 +59,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  folder = await mkdtemp(path.join(tmpdir(), "puzzlequest-backup-"));
+  folder = await mkdtemp(path.join(tmpdir(), "questoffscreen-backup-"));
   media = path.join(folder, "media");
   backups = path.join(folder, "backups");
   await mkdir(path.join(media, "audio"), { recursive: true });

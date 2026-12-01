@@ -38,7 +38,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  config.PQ_BASE_URL = "https://puzzlequest.example";
+  config.PQ_BASE_URL = "https://questoffscreen.example";
   await UserModel.deleteMany({});
   await PasswordResetModel.deleteMany({});
   await new UserModel({

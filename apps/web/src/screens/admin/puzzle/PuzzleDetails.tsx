@@ -88,7 +88,7 @@ export function PuzzleDetails() {
 
   return (
     <>
-      <title>{`${puzzle.data?.displayName ?? "Puzzle"} · PuzzleQuest`}</title>
+      <title>{`${puzzle.data?.displayName ?? "Puzzle"} · Quest Offscreen`}</title>
       {gone ? (
         <>
           <h1>Puzzle not found</h1>

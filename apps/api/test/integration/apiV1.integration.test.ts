@@ -115,7 +115,7 @@ describe("problems", () => {
   });
 
   it("refuse a request sent with the cookie from another site", async () => {
-    config.PQ_BASE_URL = "https://puzzlequest.example";
+    config.PQ_BASE_URL = "https://questoffscreen.example";
     const { player } = await startSessions("player");
 
     const response = await request(app)

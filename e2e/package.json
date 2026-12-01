@@ -1,5 +1,5 @@
 {
-  "name": "@puzzlequest/e2e",
+  "name": "@questoffscreen/e2e",
   "version": "1.3.0",
   "description": "Browser tests of the whole product, with WebdriverIO over WebDriver BiDi",
   "private": true,

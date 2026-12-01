@@ -55,9 +55,9 @@ async function sendPasswordChangedNotice(
 ): Promise<void> {
   const result = await EmailService.sendEmail({
     to: userDocument.email,
-    subject: "Your PuzzleQuest password was changed",
+    subject: "Your Quest Offscreen password was changed",
     text:
-      `The password for your PuzzleQuest account (${userDocument.userName}) was just changed.\n\n` +
+      `The password for your Quest Offscreen account (${userDocument.userName}) was just changed.\n\n` +
       "If you did not make this change, reset your password immediately and contact an administrator.",
   });
   if (result.status === "error") {
@@ -208,9 +208,9 @@ async function sendPasswordResetLink(
   resetUrl.searchParams.set("token", token);
   return await EmailService.sendEmail({
     to: userDocument.email,
-    subject: "Reset your PuzzleQuest password",
+    subject: "Reset your Quest Offscreen password",
     text:
-      `${requestedByAdmin ? "A PuzzleQuest administrator requested a password reset" : "A password reset was requested"} for your PuzzleQuest account (${userDocument.userName}).\n\n` +
+      `${requestedByAdmin ? "A Quest Offscreen administrator requested a password reset" : "A password reset was requested"} for your Quest Offscreen account (${userDocument.userName}).\n\n` +
       `To choose a new password, open this link within ${RESET_TOKEN_LIFETIME_MINUTES} minutes:\n\n` +
       `${resetUrl.href}\n\n` +
       (requestedByAdmin

@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { Announcement, useAnnouncement } from "../ui/Announcement";
 import { ClockTime } from "./ClockTime";
 import { entrantName, ordinal } from "./entrants";

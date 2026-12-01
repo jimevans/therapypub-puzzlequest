@@ -44,7 +44,7 @@ const UNTESTED: Record<string, string> = {};
  * @returns the teardown, which checks coverage
  */
 export default function setup(project: TestProject): () => void {
-  const directory = mkdtempSync(join(tmpdir(), "puzzlequest-contract-"));
+  const directory = mkdtempSync(join(tmpdir(), "questoffscreen-contract-"));
   project.provide("contractDirectory", directory);
   return () => {
     const reports = readdirSync(directory).map(

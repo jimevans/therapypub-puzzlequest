@@ -2,7 +2,7 @@
 // such as a teammate solving a puzzle or the puzzle master pausing the quest:
 // a sighted player sees it happen; these say it. The running clock isn't
 // announced. See ui/Announcement.tsx.
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { copy } from "../copy";
 import {
   QUEST_COMPLETED,

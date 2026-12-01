@@ -1,8 +1,8 @@
 // Answers for tests to fake from the API client, shaped as openapi-fetch
 // returns them. Every faked answer is checked against the API's description
 // after each test (see setup.ts), so these build complete ones.
-import type { Schemas } from "@puzzlequest/api-client";
-import description from "@puzzlequest/api-client/openapi.json" with { type: "json" };
+import type { Schemas } from "@questoffscreen/api-client";
+import description from "@questoffscreen/api-client/openapi.json" with { type: "json" };
 
 /** The status of each problem type, from the table in the description. */
 const STATUS_OF_PROBLEM = new Map(

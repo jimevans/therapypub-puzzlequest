@@ -14,7 +14,7 @@ import {
 
 // The live updates as clients may rely on them (live-updates.json): version
 // 1.0's, plus whatever has been added since.
-// `npm run accept-live-updates --workspace=@puzzlequest/api-client` records
+// `npm run accept-live-updates --workspace=@questoffscreen/api-client` records
 // new messages and fields there, and refuses a breaking change.
 const current = liveUpdateSchemasOf(
   description as unknown as Parameters<typeof liveUpdateSchemasOf>[0]
@@ -30,14 +30,14 @@ describe("the live updates", () => {
   it("are all recorded, so a later change can't remove what was added", () => {
     expect(
       current,
-      "The live updates differ from live-updates.json. If they only gained something, record it: npm run accept-live-updates --workspace=@puzzlequest/api-client"
+      "The live updates differ from live-updates.json. If they only gained something, record it: npm run accept-live-updates --workspace=@questoffscreen/api-client"
     ).toEqual(recorded);
   });
 });
 
 // What push notifications carry, as apps may rely on it
 // (push-notifications.json), held to the same rules as the server's live
-// updates. `npm run accept-push-notifications --workspace=@puzzlequest/api-client`
+// updates. `npm run accept-push-notifications --workspace=@questoffscreen/api-client`
 // records additions there, and refuses a breaking change.
 const currentPush = pushNotificationSchemaOf(
   description as unknown as Parameters<typeof pushNotificationSchemaOf>[0]
@@ -53,7 +53,7 @@ describe("the push notifications", () => {
   it("are all recorded, so a later change can't remove what was added", () => {
     expect(
       currentPush,
-      "The push notifications differ from push-notifications.json. If they only gained something, record it: npm run accept-push-notifications --workspace=@puzzlequest/api-client"
+      "The push notifications differ from push-notifications.json. If they only gained something, record it: npm run accept-push-notifications --workspace=@questoffscreen/api-client"
     ).toEqual(recordedPush);
   });
 

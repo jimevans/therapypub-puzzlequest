@@ -145,7 +145,7 @@ export function SignUp() {
 
   return (
     <>
-      <title>Sign up · PuzzleQuest</title>
+      <title>Sign up · Quest Offscreen</title>
       {session.isPending ? null : user && !isAdministrator(user) ? (
         <>
           <h1>You're already signed in</h1>

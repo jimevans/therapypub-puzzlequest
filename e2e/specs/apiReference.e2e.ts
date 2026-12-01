@@ -11,7 +11,7 @@ describe("the API reference", () => {
     await browser.url("/api/v1/docs");
 
     await expect($(".info .title")).toHaveText(
-      expect.stringContaining("PuzzleQuest API")
+      expect.stringContaining("Quest Offscreen API")
     );
     await expect($("#operations-Sessions-getCurrentSession")).toBeDisplayed();
     expect((await $$(".opblock")).length).toBeGreaterThan(40);

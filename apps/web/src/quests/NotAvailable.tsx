@@ -7,7 +7,7 @@ export function NotAvailable({ what }: { what: "quest" | "puzzle" }) {
     what === "quest" ? "Quest not available" : "Puzzle not available";
   return (
     <>
-      <title>{`${title} · PuzzleQuest`}</title>
+      <title>{`${title} · Quest Offscreen`}</title>
       <h1>{title}</h1>
       <p>
         This {what} isn't available. The quest may have been reset, or the link

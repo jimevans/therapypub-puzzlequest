@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 
 /** How much time has been spent on a quest, or on one of its steps. */
 export type Clock = Pick<

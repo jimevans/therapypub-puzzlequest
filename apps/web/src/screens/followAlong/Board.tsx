@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { ApiError } from "../../api";
@@ -47,9 +47,11 @@ export function Board() {
     >
       <FocusOnNavigate />
       <title>
-        {quest.data ? `${quest.data.displayName} · PuzzleQuest` : "PuzzleQuest"}
+        {quest.data
+          ? `${quest.data.displayName} · Quest Offscreen`
+          : "Quest Offscreen"}
       </title>
-      <p className={styles.site}>PuzzleQuest</p>
+      <p className={styles.site}>Quest Offscreen</p>
       {gone ? (
         <p className={styles.message}>This quest isn't available.</p>
       ) : quest.data ? (
@@ -57,7 +59,7 @@ export function Board() {
       ) : (
         quest.isError && (
           <p className={styles.message}>
-            Can't reach PuzzleQuest. Trying again…
+            Can't reach Quest Offscreen. Trying again…
           </p>
         )
       )}

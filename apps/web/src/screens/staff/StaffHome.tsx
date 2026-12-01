@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { messageOf } from "../../api";
@@ -82,7 +82,7 @@ export default function StaffHome() {
 
   return (
     <>
-      <title>Quests · PuzzleQuest</title>
+      <title>Quests · Quest Offscreen</title>
       <h1>Quests</h1>
       <p className={styles.intro}>
         Choose a quest to see every stop, and how far the players have got.

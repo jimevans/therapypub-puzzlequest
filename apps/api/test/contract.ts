@@ -14,7 +14,7 @@ import express from "express";
 import {
   type Exchange,
   createContract,
-} from "@puzzlequest/api-client/contract";
+} from "@questoffscreen/api-client/contract";
 
 /** The API's description, as published for clients. */
 export const contract = createContract(

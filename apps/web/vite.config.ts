@@ -26,7 +26,7 @@ function serviceWorker(): Plugin {
   let firstLoad: string[] = [];
   let assets: string[] = [];
   return {
-    name: "puzzlequest-service-worker",
+    name: "questoffscreen-service-worker",
     apply: "build",
     generateBundle(_options, bundle) {
       const files = Object.values(bundle);
@@ -67,7 +67,7 @@ function serviceWorker(): Plugin {
       };
       writeFileSync(
         path.join(options.dir ?? "dist", "sw.js"),
-        `const PUZZLEQUEST_BUILD = ${JSON.stringify(info)};\n${output[0].code}`
+        `const QUEST_OFFSCREEN_BUILD = ${JSON.stringify(info)};\n${output[0].code}`
       );
     },
   };

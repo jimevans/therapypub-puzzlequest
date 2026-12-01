@@ -24,7 +24,7 @@ import { type AnyRoute, problemsOf } from "./route.js";
 export const API_VERSION = "1.1.1";
 
 /** The API's description, with the problem types it reports. */
-const DESCRIPTION = `PuzzleQuest's API, for its web pages and for apps. This description is at \`/api/v1/openapi.json\`, and shown as a reference at \`/api/v1/docs\`.
+const DESCRIPTION = `Quest Offscreen's API, for its web pages and for apps. This description is at \`/api/v1/openapi.json\`, and shown as a reference at \`/api/v1/docs\`.
 
 Sign in with \`POST /sessions\`. A browser keeps the session in a cookie; an app asks for its token (\`"client": "native"\`) and sends it as \`Authorization: Bearer <token>\`. A request that changes something and is sent with the cookie must come from this site.
 
@@ -229,7 +229,7 @@ export function createOpenApiDocument(
   const document = createDocument({
     openapi: "3.1.0",
     info: {
-      title: "PuzzleQuest API",
+      title: "Quest Offscreen API",
       version: API_VERSION,
       description: DESCRIPTION,
     },

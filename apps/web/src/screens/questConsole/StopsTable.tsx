@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ClockTime } from "../../quests/ClockTime";

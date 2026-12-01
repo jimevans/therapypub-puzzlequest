@@ -60,7 +60,7 @@ export function Profile() {
   if (gone) {
     return (
       <>
-        <title>User not found · PuzzleQuest</title>
+        <title>User not found · Quest Offscreen</title>
         <h1>User not found</h1>
         <a href="/">Go to the home page</a>
       </>
@@ -77,7 +77,7 @@ export function Profile() {
   const role = ROLES.find(({ value }) => value === details.role);
   return (
     <>
-      <title>{`${details.displayName} · PuzzleQuest`}</title>
+      <title>{`${details.displayName} · Quest Offscreen`}</title>
       {isSelf && !details.emailVerified && (
         <EmailReminder userName={details.userName} />
       )}

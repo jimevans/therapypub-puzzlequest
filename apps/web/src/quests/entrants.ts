@@ -1,7 +1,7 @@
 // Who plays a quest: its entrants, each a team or a player on their own, and
 // each with its own entry, which holds its progress. A quest played by one team
 // has one entry; a race has several.
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { QUEST_COMPLETED, QUEST_NOT_STARTED } from "./status";
 
 /** A quest's status, as the API gives it. */

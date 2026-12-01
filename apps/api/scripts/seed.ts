@@ -24,7 +24,7 @@ import * as UserService from "../src/services/user.service.js";
 import { subscribeQuestEventHandlers } from "../src/events/subscribers.js";
 
 /** Everyone's password, for signing in as any of them. */
-export const PASSWORD = "puzzlequest sample";
+export const PASSWORD = "questoffscreen sample";
 
 const PEOPLE = [
   {

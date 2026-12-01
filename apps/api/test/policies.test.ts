@@ -18,7 +18,7 @@ describe.each(["privacy", "terms", "cookies", "delete-account", "support"])(
       const html = await page(name);
 
       expect(html).toMatch(/^<!doctype html>\s*<html lang="en">/);
-      expect(html).toMatch(/<title>[^<]+ · PuzzleQuest<\/title>/);
+      expect(html).toMatch(/<title>[^<]+ · Quest Offscreen<\/title>/);
       expect(html).toContain(
         '<link rel="stylesheet" href="/style/policies.css" />'
       );

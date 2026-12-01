@@ -69,7 +69,7 @@ beforeEach(async () => {
     key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
     keyId: "KEY123",
     teamId: "TEAM123",
-    bundleId: "com.example.puzzlequest",
+    bundleId: "com.example.questoffscreen",
     origins: { production: origin, development: "http://127.0.0.1:1" },
     now: () => clock,
   });
@@ -110,7 +110,7 @@ describe("sending to an iPhone", () => {
       key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
       keyId: "KEY123",
       teamId: "TEAM123",
-      bundleId: "com.example.puzzlequest",
+      bundleId: "com.example.questoffscreen",
       sandbox: {
         key: sandbox.privateKey
           .export({ type: "pkcs8", format: "pem" })
@@ -144,7 +144,7 @@ describe("sending to an iPhone", () => {
       key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
       keyId: "KEY123",
       teamId: "TEAM123",
-      bundleId: "com.example.puzzlequest",
+      bundleId: "com.example.questoffscreen",
       origins: { production: origin, development: origin },
       now: () => clock,
     });
@@ -164,7 +164,7 @@ describe("sending to an iPhone", () => {
     const [{ headers, body }] = received;
     expect(headers[":path"]).toBe("/3/device/a1b2c3");
     expect(headers[":method"]).toBe("POST");
-    expect(headers["apns-topic"]).toBe("com.example.puzzlequest");
+    expect(headers["apns-topic"]).toBe("com.example.questoffscreen");
     expect(headers["apns-push-type"]).toBe("alert");
     expect(bearer(headers)).toMatchObject({
       header: { alg: "ES256", kid: "KEY123" },
@@ -248,7 +248,7 @@ describe("sending to an iPhone", () => {
       key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
       keyId: "KEY123",
       teamId: "TEAM123",
-      bundleId: "com.example.puzzlequest",
+      bundleId: "com.example.questoffscreen",
       origins: { production: "http://127.0.0.1:1", development: origin },
     });
 

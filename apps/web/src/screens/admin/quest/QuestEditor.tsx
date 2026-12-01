@@ -409,7 +409,7 @@ export function QuestEditor() {
   return (
     <>
       <title>
-        {`${name === undefined ? "New quest" : "Edit quest"} · PuzzleQuest`}
+        {`${name === undefined ? "New quest" : "Edit quest"} · Quest Offscreen`}
       </title>
       {name === undefined ? (
         <EditorForm />

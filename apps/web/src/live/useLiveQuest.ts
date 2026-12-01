@@ -1,4 +1,4 @@
-import { type QuestFollower, followQuest } from "@puzzlequest/api-client";
+import { type QuestFollower, followQuest } from "@questoffscreen/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, dataOrThrow } from "../api";

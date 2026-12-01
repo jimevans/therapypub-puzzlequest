@@ -21,7 +21,7 @@ describe("the error page", () => {
     expect(res.type).toHaveBeenCalledWith("html");
     const page = res.send.mock.calls[0]?.[0] ?? "";
     expect(page).toMatch(/^<!doctype html>/);
-    expect(page).toContain("<title>Forbidden · PuzzleQuest</title>");
+    expect(page).toContain("<title>Forbidden · Quest Offscreen</title>");
     expect(page).toContain("<h1>Forbidden</h1>");
     expect(page).toContain("<p>Not for you</p>");
   });

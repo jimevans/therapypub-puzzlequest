@@ -38,7 +38,7 @@ function copyOf(copy: number): string {
 }
 
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), "puzzlequest-log-"));
+  folder = mkdtempSync(join(tmpdir(), "questoffscreen-log-"));
   logFile = join(folder, "stderr.log");
 });
 

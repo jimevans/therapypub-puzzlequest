@@ -29,7 +29,7 @@ export function AdminList({
 }: AdminListProps) {
   return (
     <>
-      <title>{`${title} · PuzzleQuest`}</title>
+      <title>{`${title} · Quest Offscreen`}</title>
       <div className={styles.heading}>
         <h1>{title}</h1>
         {action}

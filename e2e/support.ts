@@ -13,7 +13,7 @@ export const BASE_URL = "http://localhost:3950";
 export const TWILIO_AUTH_TOKEN = "e2e-twilio-auth-token";
 
 /** Where the test server's output goes, including the emails it would send. */
-export const SERVER_LOG = path.join(tmpdir(), "puzzlequest-e2e-server.log");
+export const SERVER_LOG = path.join(tmpdir(), "questoffscreen-e2e-server.log");
 
 /** What the QR code says that the fake camera shows (see wdio.conf.ts). */
 export const SCANNED_CODE = "e2e-scanned-code";

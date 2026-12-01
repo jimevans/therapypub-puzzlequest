@@ -23,12 +23,12 @@ export function VerifyEmail() {
 
   return (
     <>
-      <title>Verify your email address · PuzzleQuest</title>
+      <title>Verify your email address · Quest Offscreen</title>
       <h1>Verify your email address</h1>
       {verify.isSuccess ? (
         <div id="verify-complete" className={styles.outcome}>
           <p>Thank you. Your email address is verified.</p>
-          <a href="/">Go to PuzzleQuest</a>
+          <a href="/">Go to Quest Offscreen</a>
         </div>
       ) : token === null ? (
         <Banner tone="danger">

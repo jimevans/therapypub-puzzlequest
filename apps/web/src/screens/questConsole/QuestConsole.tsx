@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
@@ -856,7 +856,7 @@ export default function QuestConsole() {
   return (
     <AdminFrame>
       <div data-live-updates={connected ? "connected" : "connecting"}>
-        <title>{`${quest.data?.displayName ?? "Quest"} · PuzzleQuest`}</title>
+        <title>{`${quest.data?.displayName ?? "Quest"} · Quest Offscreen`}</title>
         {gone ? (
           <>
             <h1>Quest not found</h1>

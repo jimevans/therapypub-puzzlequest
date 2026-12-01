@@ -51,7 +51,7 @@ export const organizationField = {
 export async function ensureDefaultOrganization(): Promise<void> {
   await OrganizationModel.updateOne(
     { _id: DEFAULT_ORGANIZATION_ID },
-    { $setOnInsert: { name: "default", displayName: "PuzzleQuest" } },
+    { $setOnInsert: { name: "default", displayName: "Quest Offscreen" } },
     { upsert: true }
   );
 }

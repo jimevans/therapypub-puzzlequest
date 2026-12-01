@@ -4,8 +4,8 @@
 // client's methods is noted as it's made, and its answers are checked after
 // the test (see setup.ts); a spy keeps its record when a test restores it.
 import { vi } from "vitest";
-import description from "@puzzlequest/api-client/openapi.json" with { type: "json" };
-import { createContract } from "@puzzlequest/api-client/contract";
+import description from "@questoffscreen/api-client/openapi.json" with { type: "json" };
+import { createContract } from "@questoffscreen/api-client/contract";
 
 const contract = createContract(description);
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);

@@ -60,7 +60,7 @@ function createUserDocument(): any {
 beforeEach(() => {
   vi.clearAllMocks();
   createdResets.length = 0;
-  config.PQ_BASE_URL = "https://puzzlequest.example";
+  config.PQ_BASE_URL = "https://questoffscreen.example";
 });
 
 describe("validatePasswordPolicy", () => {
@@ -220,7 +220,7 @@ describe("requestPasswordReset", () => {
     const email = vi.mocked(EmailService.sendEmail).mock.calls[0][0];
     expect(email.to).toBe("player@example.com");
     const link = new URL(email.text.match(/https:\/\/\S+/)![0]);
-    expect(link.origin).toBe("https://puzzlequest.example");
+    expect(link.origin).toBe("https://questoffscreen.example");
     expect(link.pathname).toBe("/user/password/reset");
     const token = link.searchParams.get("token");
     expect(token).toBeTruthy();

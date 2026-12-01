@@ -145,7 +145,7 @@ let viewBox = String(format: "%.1f %.1f %.1f %.1f", xs.min()! - pad, ys.min()! -
 
 func svg(withQ: Bool) -> String {
     var s = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"\(viewBox)\">\n"
-    s += "  <title>PuzzleQuest</title>\n"
+    s += "  <title>Quest Offscreen</title>\n"
     s += "  <path fill=\"#2a1638\" d=\"\(outline)\"/>\n"
     s += "  <path fill=\"#f8ecc4\" d=\"\(fillPath)\"/>\n"
     if withQ { s += "  <path fill=\"#2a1638\" fill-rule=\"evenodd\" d=\"\(qPath)\"/>\n" }

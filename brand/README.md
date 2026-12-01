@@ -1,4 +1,4 @@
-# PuzzleQuest brand
+# Quest Offscreen brand
 
 The logo, colors and icons shared by the website and the iPhone and Android
 apps. Each of them copies what it needs from here: the website's copies are in

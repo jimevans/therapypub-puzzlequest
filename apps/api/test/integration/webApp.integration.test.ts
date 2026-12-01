@@ -27,7 +27,7 @@ paths.webDirectory = path.join(temporaryDirectory, "built");
 mkdirSync(path.join(paths.webDirectory, "assets"), { recursive: true });
 writeFileSync(path.join(paths.webDirectory, "index.html"), PAGE);
 writeFileSync(path.join(paths.webDirectory, "assets", "a.js"), LARGE_SCRIPT);
-const WORKER = "const PUZZLEQUEST_BUILD = {};";
+const WORKER = "const QUEST_OFFSCREEN_BUILD = {};";
 writeFileSync(path.join(paths.webDirectory, "sw.js"), WORKER);
 
 const { createApp } = await import("../../src/createApp.js");

@@ -1,12 +1,35 @@
 # Changelog
 
-What changes in PuzzleQuest that its players, staff, administrators, and app
+What changes in Quest Offscreen (called PuzzleQuest until 1.4.0) that its players, staff, administrators, and app
 developers would notice. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org). The API has its own version, in its
 description at `/api/v1/openapi.json`.
 
 ## Unreleased
+
+### Everyone
+
+- PuzzleQuest is now Quest Offscreen, on every page, email, page title and
+  the puzzle master's greeting. The game is at play.questoffscreen.com, and
+  the greeting says to sign in there or in the Quest Offscreen mobile app.
+  The legal pages link there too; the business behind it is still The Puzzle
+  Quest Game, and the contact addresses are unchanged.
+- The terms' link to the privacy notice works; it pointed to a page that
+  doesn't exist.
+
+### The API
+
+- The API's description is titled "Quest Offscreen API". Nothing else in it
+  changed.
+
+### Running the site
+
+- The server can answer on a second address, `PQ_INFRASTRUCTURE_URL`, for
+  the apps and Twilio's webhooks (thepuzzlequest.com), while `PQ_BASE_URL` is
+  the game's website (play.questoffscreen.com). Pages opened on the second
+  address are sent to the same page on the website, and Twilio's signatures
+  are accepted for either address.
 
 ## 1.3.0 — 2026-11-14
 

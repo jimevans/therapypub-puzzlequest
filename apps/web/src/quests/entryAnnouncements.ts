@@ -2,7 +2,7 @@
 // screens that show several: each team's or player's progress, said as
 // announcements.ts says one entry's, with whose it was. Kept apart from it, so
 // that screens showing one entry don't download this.
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import {
   type ProgressSnapshot,
   describeProgress,
