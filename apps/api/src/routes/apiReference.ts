@@ -19,7 +19,7 @@ const PAGE = `<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>API reference · PuzzleQuest</title>
+    <title>API reference · Quest Offscreen</title>
     <link rel="icon" type="image/png" href="/image/favicon-32.png" sizes="32x32" />
     <link rel="icon" type="image/png" href="/image/favicon-16.png" sizes="16x16" />
     <link rel="apple-touch-icon" href="/image/apple-touch-icon.png" />

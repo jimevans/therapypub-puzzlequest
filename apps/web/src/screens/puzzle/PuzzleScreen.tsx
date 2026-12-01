@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
@@ -169,7 +169,7 @@ function PuzzleDetails({
   );
   return (
     <>
-      <title>{`${puzzle.displayName} · PuzzleQuest`}</title>
+      <title>{`${puzzle.displayName} · Quest Offscreen`}</title>
       <Announcement message={announcement} />
       <div className={styles.questBar}>
         <Link to={questPath}>{quest.displayName}</Link>

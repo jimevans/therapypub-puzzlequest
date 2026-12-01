@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { Suspense, lazy } from "react";
 import styles from "./PuzzleContent.module.css";
 

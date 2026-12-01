@@ -240,7 +240,7 @@ export function PuzzleEditor() {
   return (
     <>
       <title>
-        {`${name === undefined ? "New puzzle" : "Edit puzzle"} · PuzzleQuest`}
+        {`${name === undefined ? "New puzzle" : "Edit puzzle"} · Quest Offscreen`}
       </title>
       {name === undefined ? (
         <EditorForm />

@@ -26,7 +26,7 @@ beforeAll(async () => {
   // Each test comes from its own network address, as production sees them
   // behind its proxy, so their counts don't mix.
   config.PQ_TRUST_PROXY = 1;
-  config.PQ_BASE_URL = "https://puzzlequest.example";
+  config.PQ_BASE_URL = "https://questoffscreen.example";
   app = createApp();
   await UserModel.create(
     ["flooded", "neighbor", "resetter"].map((userName) => ({

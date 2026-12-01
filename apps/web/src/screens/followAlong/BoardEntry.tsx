@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { copy } from "../../copy";
 import { ClockTime } from "../../quests/ClockTime";
 import { formatDuration } from "../../quests/clock";

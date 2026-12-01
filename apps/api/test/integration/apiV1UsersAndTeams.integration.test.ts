@@ -74,7 +74,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  config.PQ_BASE_URL = "https://puzzlequest.example";
+  config.PQ_BASE_URL = "https://questoffscreen.example";
   vi.mocked(bcrypt.compare).mockImplementation(
     async (password) => password === "current password"
   );

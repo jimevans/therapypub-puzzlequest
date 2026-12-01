@@ -22,7 +22,7 @@ const { createApp } = await import("../../src/createApp.js");
 const { AuthorizationLevel, TeamModel, UserModel } =
   await import("../../src/models/user.model.js");
 
-const SITE = "https://puzzlequest.example";
+const SITE = "https://questoffscreen.example";
 
 let mongoServer: MongoMemoryServer | undefined;
 let app: Express;
@@ -99,7 +99,7 @@ describe("a request that changes something", () => {
     ],
     [
       "from this site's host over another scheme",
-      { Origin: "http://puzzlequest.example" },
+      { Origin: "http://questoffscreen.example" },
     ],
   ])("is refused %s", async (_, headers) => {
     const response = await joinTeamFromBrowser(headers);
@@ -188,7 +188,7 @@ describe("the Content Security Policy", () => {
   it("allows live updates over this site's websocket", async () => {
     const policy = policyOf(await request(app).get("/"));
 
-    expect(policy["connect-src"]).toBe("'self' wss://puzzlequest.example");
+    expect(policy["connect-src"]).toBe("'self' wss://questoffscreen.example");
   });
 
   it("asks browsers to load everything over HTTPS outside development", async () => {

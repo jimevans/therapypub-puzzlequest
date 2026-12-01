@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { sendWebAppNotFound } from "./controllers/web.controller.js";
 import { sendErrorPage } from "./errorPage.js";
+import { redirectInfrastructureVisits } from "./middleware/infrastructureRedirect.js";
 import { contentSecurityPolicy } from "./middleware/contentSecurityPolicy.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { logRequests } from "./middleware/requestLogging.js";
@@ -53,6 +54,10 @@ export function createApp(): Express {
       },
     })
   );
+
+  // Before anything answers a page, so that pages opened on the
+  // infrastructure address go to the website's.
+  app.use(redirectInfrastructureVisits);
 
   app.use(contentSecurityPolicy);
 

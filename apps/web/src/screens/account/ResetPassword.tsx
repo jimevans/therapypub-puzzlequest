@@ -26,7 +26,7 @@ export function ResetPassword() {
 
   return (
     <>
-      <title>Choose a new password · PuzzleQuest</title>
+      <title>Choose a new password · Quest Offscreen</title>
       <h1>Choose a new password</h1>
       {reset.isSuccess ? (
         <div id="reset-complete" className={styles.outcome}>

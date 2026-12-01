@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { PuzzleType } from "../../quests/PuzzleContent";
 
 /** The kinds of puzzle an author can choose, in the order to offer them. */

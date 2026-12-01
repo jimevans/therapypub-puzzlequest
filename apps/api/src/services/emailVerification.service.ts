@@ -59,7 +59,7 @@ export async function sendVerificationEmail(
   link.searchParams.set("token", token);
   return await EmailService.sendEmail({
     to: user.email,
-    subject: "Verify your PuzzleQuest email address",
+    subject: "Verify your Quest Offscreen email address",
     text: [
       `Hello ${user.displayName || user.userName},`,
       "",
@@ -67,7 +67,7 @@ export async function sendVerificationEmail(
       "",
       link.href,
       "",
-      `The link works for ${VERIFICATION_TOKEN_LIFETIME_HOURS} hours. If you didn't sign up for PuzzleQuest, you can ignore this email.`,
+      `The link works for ${VERIFICATION_TOKEN_LIFETIME_HOURS} hours. If you didn't sign up for Quest Offscreen, you can ignore this email.`,
     ].join("\n"),
   });
 }

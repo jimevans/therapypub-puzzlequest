@@ -1,7 +1,7 @@
 {
   "name": "therapypub-puzzlequest",
   "version": "1.3.0",
-  "description": "Therapy Pub and Co. PuzzleQuest website",
+  "description": "Quest Offscreen website",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,18 +14,18 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
-    "start": "npm start --workspace=@puzzlequest/api",
-    "dev": "npm run dev --workspace=@puzzlequest/api",
-    "dev:web": "npm run dev --workspace=@puzzlequest/web",
+    "start": "npm start --workspace=@questoffscreen/api",
+    "dev": "npm run dev --workspace=@questoffscreen/api",
+    "dev:web": "npm run dev --workspace=@questoffscreen/web",
     "test": "npm test --workspaces --if-present",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
-    "test:e2e": "npm run build && npm run test:e2e --workspace=@puzzlequest/e2e",
-    "generate:api": "npm run generate:api --workspace=@puzzlequest/api && npm run generate --workspace=@puzzlequest/api-client",
+    "test:e2e": "npm run build && npm run test:e2e --workspace=@questoffscreen/e2e",
+    "generate:api": "npm run generate:api --workspace=@questoffscreen/api && npm run generate --workspace=@questoffscreen/api-client",
     "lint": "eslint .",
     "typecheck": "node node_modules/typescript-native/bin/tsc -p . && npm run typecheck --workspaces",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "seed": "npm run seed --workspace=@puzzlequest/api --"
+    "seed": "npm run seed --workspace=@questoffscreen/api --"
   },
   "repository": {
     "type": "git",

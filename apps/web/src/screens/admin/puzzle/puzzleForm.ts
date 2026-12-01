@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { queryOptions } from "@tanstack/react-query";
 import { api, dataOrThrow } from "../../../api";
 import { PuzzleType } from "../../../quests/PuzzleContent";

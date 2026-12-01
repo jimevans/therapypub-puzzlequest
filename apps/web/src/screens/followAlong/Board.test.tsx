@@ -274,7 +274,9 @@ describe("Board", () => {
     apiRefuses(serverError());
     show();
 
-    expect(await screen.findByText(/Can't reach PuzzleQuest/)).toBeVisible();
+    expect(
+      await screen.findByText(/Can't reach Quest Offscreen/)
+    ).toBeVisible();
   });
 
   it("says when it has lost its connection, keeping what it last knew", async () => {

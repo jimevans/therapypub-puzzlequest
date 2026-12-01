@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useEffect, useRef, useState } from "react";
 import { type Control, useController } from "react-hook-form";
 import { PuzzleContent } from "../../../quests/PuzzleContent";

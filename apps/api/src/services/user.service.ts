@@ -81,7 +81,7 @@ export class UserTeam {
 }
 
 /**
- * A data class representing a user of the PuzzleQuest application.
+ * A data class representing a user of the Quest Offscreen application.
  */
 export class User {
   /** The user's ID; absent for a user not yet stored. */

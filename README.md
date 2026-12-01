@@ -1,6 +1,6 @@
-# PuzzleQuest
+# Quest Offscreen
 
-The Therapy Pub and Co. PuzzleQuest website: a React web app (`apps/web`) on
+The Quest Offscreen website: a React web app (`apps/web`) on
 an Express + MongoDB API (`apps/api`, under `/api/v1`), with Twilio voice/SMS
 integration.
 
@@ -75,8 +75,9 @@ The example values work for local development:
   to the console instead of being sent.
 - The Twilio settings can stay empty unless you are testing calls or texts.
   Incoming calls and texts are accepted only with a valid Twilio signature,
-  which needs `PQ_TWILIO_AUTH_TOKEN`, and a `PQ_BASE_URL` that matches the
-  webhook URLs set in the Twilio console.
+  which needs `PQ_TWILIO_AUTH_TOKEN`, and a `PQ_BASE_URL` (or
+  `PQ_INFRASTRUCTURE_URL`) that matches the webhook URLs set in the Twilio
+  console.
 - The push notification settings (`PQ_APNS_*` for iPhones,
   `PQ_FCM_SERVICE_ACCOUNT_FILE` for Android phones) can stay empty. Without them,
   apps can still register their phones, and nothing is sent.
@@ -115,13 +116,13 @@ npm run seed              # into an empty database
 npm run seed -- --reset   # replacing what's there
 ```
 
-It prints who's who; everyone's password is `puzzlequest sample`. It runs only
+It prints who's who; everyone's password is `questoffscreen sample`. It runs only
 when `PQ_RUNTIME_ENVIRONMENT` is `development`, as `.env.example` sets it.
 
 Or sign up at `/user/register`, and make yourself an administrator:
 
 ```bash
-npm run build --workspace=@puzzlequest/api
+npm run build --workspace=@questoffscreen/api
 node apps/api/dist/admin/cli.js promote YOUR_USER_NAME
 ```
 
@@ -161,7 +162,7 @@ This is an [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces) mon
   - `src/ui`: the shared components, built on [React Aria Components](https://react-spectrum.adobe.com/react-aria/) for accessibility.
   - `src/screens`: the screens, by area.
   - `src/styles`: the design's tokens in `tokens.css`. Components use the meanings there, such as `--accent`, never raw colors, and style themselves with CSS Modules.
-  - What every page downloads first, and each screen on top of that, has a budget in `apps/web/.size-limit.mjs`, which CI checks after building (`npm run size --workspace=@puzzlequest/web`). The files a screen loads come from the build's manifest, so adding a screen means adding only its source file and limit. Importing a large library from `src/app` or `src/ui/PageShell.tsx` adds to it for every page.
+  - What every page downloads first, and each screen on top of that, has a budget in `apps/web/.size-limit.mjs`, which CI checks after building (`npm run size --workspace=@questoffscreen/web`). The files a screen loads come from the build's manifest, so adding a screen means adding only its source file and limit. Importing a large library from `src/app` or `src/ui/PageShell.tsx` adds to it for every page.
 - The API's reference is at `/api/v1/docs` (Swagger UI, from the description at `/api/v1/openapi.json`), on any running copy of the site.
 - `packages/api-client`: a typed client of the API, and `followQuest`, which follows a quest's live updates and reconnects by itself, generated from the API's OpenAPI description. After changing a route, run `npm run generate:api` and commit the result; CI fails if the generated files don't match the routes. The generator asks for TypeScript 5, but runs correctly on the project's TypeScript 6, which an `overrides` entry in the root `package.json` allows.
 - `e2e`: the browser tests, which exercise the whole product.
@@ -257,6 +258,24 @@ make npm skip the development dependencies; that's why the install needs
 that's expected, because bcrypt ships prebuilt binaries and the other scripts
 only matter for tests.
 
+### The site's two addresses
+
+The same server answers on two addresses:
+
+- **play.questoffscreen.com**, the game's website (`PQ_BASE_URL`). Emailed
+  links point there, and only its pages may send changes with a sign-in
+  cookie. questoffscreen.com itself is the marketing and sales site.
+- **thepuzzlequest.com**, for infrastructure (`PQ_INFRASTRUCTURE_URL`): the
+  iPhone and Android apps call the API there, and Twilio's webhooks are set to
+  it in the Twilio console. A page opened there, from an old bookmark or a
+  printed QR code, is sent to the same page on play.questoffscreen.com.
+
+Both addresses must point at the application in cPanel, with an SSL
+certificate for each. Twilio's signatures are accepted for either address, so
+the webhooks may be moved from one to the other without a deployment. Why
+it's split this way is in
+[decision 0026](docs/decisions/0026-quest-offscreen.md).
+
 ### The log
 
 The server logs one JSON object per line on standard error, which Passenger
@@ -287,7 +306,7 @@ backup. cPanel's **Terminal** can run them, but two other ways don't need it:
 
 - **From your own computer**, for commands that only touch the database, such
   as `promote`. Clone the repository, run `npm ci` and
-  `npm run build --workspace=@puzzlequest/api`, and in Atlas, under
+  `npm run build --workspace=@questoffscreen/api`, and in Atlas, under
   **Network Access**, add your computer's address (remove it afterwards).
   Then give the site's connection string, from the **Setup Node.js App** page,
   just for the command:
@@ -421,7 +440,7 @@ connection string, from the **Setup Node.js App** page:
 restore a downloaded copy into a local database and folder:
 
 ```sh
-npm run build --workspace=@puzzlequest/api
+npm run build --workspace=@questoffscreen/api
 PQ_MONGODB_URI=mongodb://localhost:27017/puzzlequest-drill node apps/api/dist/backup/cli.js restore ~/Downloads/NAME --media /tmp/puzzlequest-drill-media
 ```
 

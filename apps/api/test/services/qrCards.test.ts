@@ -50,7 +50,7 @@ describe("activation cards", () => {
   });
 
   it("with words, show each one, and say to save all but the last", () => {
-    const { written } = draw(3, ["SHOW", "", "PUZZLEQUEST"]);
+    const { written } = draw(3, ["SHOW", "", "OFFSCREEN"]);
 
     expect(written).toEqual([
       "code-1",
@@ -63,7 +63,7 @@ describe("activation cards", () => {
       "2",
       "Harbor Walk",
       "code-3",
-      "PUZZLEQUEST",
+      "OFFSCREEN",
       "3",
       "Harbor Walk",
     ]);

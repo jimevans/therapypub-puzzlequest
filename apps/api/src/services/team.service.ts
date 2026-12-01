@@ -29,7 +29,7 @@ export type TeamJSON = Pick<
 >;
 
 /**
- * A data class representing a team in the PuzzleQuest application.
+ * A data class representing a team in the Quest Offscreen application.
  */
 export class Team {
   /** The team's ID, for a stored team. */

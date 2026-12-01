@@ -50,7 +50,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  config.PQ_BASE_URL = "https://puzzlequest.example";
+  config.PQ_BASE_URL = "https://questoffscreen.example";
   await verificationEmailRateLimiter.resetKey("player");
   await Promise.all([
     UserModel.deleteMany({}),
@@ -107,7 +107,7 @@ describe("signing up", () => {
     expect(EmailService.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: "newcomer@example.com",
-        subject: "Verify your PuzzleQuest email address",
+        subject: "Verify your Quest Offscreen email address",
       })
     );
     const token = emailedToken();

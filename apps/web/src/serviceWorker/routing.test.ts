@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { handlingOf } from "./routing";
 
-const ORIGIN = "https://puzzlequest.example";
+const ORIGIN = "https://questoffscreen.example";
 
 const page = (path: string) => ({
   url: `${ORIGIN}${path}`,

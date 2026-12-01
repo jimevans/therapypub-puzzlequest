@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../../api";
@@ -81,7 +81,7 @@ function SingleEntry({
   if (entry.status === QUEST_NOT_STARTED) {
     return (
       <>
-        <title>{`${quest.displayName} · PuzzleQuest`}</title>
+        <title>{`${quest.displayName} · Quest Offscreen`}</title>
         <h1>{quest.displayName}</h1>
         <p id="quest-not-started">
           This quest hasn't started yet. This page will update when it does.
@@ -113,7 +113,7 @@ function Standings({ quest }: { quest: SpectatorQuest }) {
   const announcement = useEntriesAnnouncement(quest);
   return (
     <>
-      <title>{`${quest.displayName} · PuzzleQuest`}</title>
+      <title>{`${quest.displayName} · Quest Offscreen`}</title>
       <h1>{quest.displayName}</h1>
       <Announcement message={announcement} />
       {!quest.rivalsHidden && <p id="stops-hidden">{copy.stopsHiddenInRace}</p>}
@@ -134,7 +134,7 @@ function EveryEntry({ quest }: { quest: SpectatorQuest }) {
   const announcement = useEntriesAnnouncement(quest);
   return (
     <>
-      <title>{`${quest.displayName} · PuzzleQuest`}</title>
+      <title>{`${quest.displayName} · Quest Offscreen`}</title>
       <h1>{quest.displayName}</h1>
       <Announcement message={announcement} />
       <Leaderboard quest={quest} />

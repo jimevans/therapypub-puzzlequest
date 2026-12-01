@@ -46,6 +46,6 @@ describe("PageShell", () => {
 
     await vi.waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByRole("link", { name: "Sign out" })).toBeNull();
-    expect(screen.getByRole("link", { name: "PuzzleQuest" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Quest Offscreen" })).toBeVisible();
   });
 });

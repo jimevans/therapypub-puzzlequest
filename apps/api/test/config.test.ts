@@ -69,6 +69,21 @@ describe("parseConfig", () => {
     );
   });
 
+  it("rejects an invalid infrastructure URL", () => {
+    expect(
+      parseError({ ...required, PQ_INFRASTRUCTURE_URL: "not a url" })
+    ).toContain("PQ_INFRASTRUCTURE_URL must be a URL");
+  });
+
+  it("requires the base URL with an infrastructure URL", () => {
+    expect(
+      parseError({
+        ...required,
+        PQ_INFRASTRUCTURE_URL: "https://infrastructure.example",
+      })
+    ).toContain("PQ_BASE_URL is required when PQ_INFRASTRUCTURE_URL is set");
+  });
+
   it.each([
     ["1", 1],
     ["2", 2],
@@ -87,7 +102,7 @@ describe("parseConfig", () => {
       PQ_SMTP_HOST: "smtp.example.com",
       PQ_SMTP_PORT: "465",
       PQ_SMTP_SECURE: "true",
-      PQ_EMAIL_FROM: "PuzzleQuest <no-reply@example.com>",
+      PQ_EMAIL_FROM: "Quest Offscreen <no-reply@example.com>",
     });
 
     expect(config.PQ_SMTP_PORT).toBe(465);
@@ -121,7 +136,7 @@ describe("parseConfig", () => {
         .toString();
     const appleKey = pem("ec");
     const googleKey = pem("rsa");
-    const directory = mkdtempSync(join(tmpdir(), "puzzlequest-config-"));
+    const directory = mkdtempSync(join(tmpdir(), "questoffscreen-config-"));
     afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
     /**

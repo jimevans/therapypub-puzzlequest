@@ -301,7 +301,7 @@ describe("editing a quest", () => {
     await user.clear(screen.getByLabelText("Card word for The cipher"));
     await user.type(
       screen.getByLabelText("Card word for The finale"),
-      " PUZZLEQUEST "
+      " OFFSCREEN "
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -311,7 +311,7 @@ describe("editing a quest", () => {
         puzzles: [
           { puzzleName: "riddle", cardWord: "SHOW" },
           { puzzleName: "cipher", cardWord: "" },
-          { puzzleName: "finale", cardWord: "PUZZLEQUEST" },
+          { puzzleName: "finale", cardWord: "OFFSCREEN" },
         ],
       },
     });

@@ -1,4 +1,4 @@
-// A typed client for the PuzzleQuest API. openapi.json and schema.d.ts are
+// A typed client for the Quest Offscreen API. openapi.json and schema.d.ts are
 // generated from the server's routes (`npm run generate:api`), so a client
 // can't call a route that doesn't exist or misread what one returns.
 import createClient, { type Client } from "openapi-fetch";

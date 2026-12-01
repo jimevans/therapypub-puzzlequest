@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { copy } from "../copy";
@@ -188,7 +188,7 @@ export function QuestProgress({
   );
   return (
     <>
-      <title>{`${displayName} · PuzzleQuest`}</title>
+      <title>{`${displayName} · Quest Offscreen`}</title>
       <h1>{displayName}</h1>
       <Announcement message={announcement} />
       {entry.paused && <PausedBanner />}

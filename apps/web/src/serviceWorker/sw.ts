@@ -21,12 +21,12 @@ declare const self: ServiceWorkerGlobalScope;
  * the built files the first page load needs, kept at once; and every built
  * file, so that files earlier builds had can go.
  */
-declare const PUZZLEQUEST_BUILD: {
+declare const QUEST_OFFSCREEN_BUILD: {
   version: string;
   firstLoad: string[];
   assets: string[];
 };
-const BUILD = PUZZLEQUEST_BUILD;
+const BUILD = QUEST_OFFSCREEN_BUILD;
 
 /** The app's page, for every address it shows. Kept for this build only. */
 const PAGE_CACHE = `pq-page-${BUILD.version}`;

@@ -13,7 +13,7 @@ export const AuthorizationLevel = {
 export type AuthorizationLevel =
   (typeof AuthorizationLevel)[keyof typeof AuthorizationLevel];
 
-/** A user of the PuzzleQuest system. */
+/** A user of the Quest Offscreen system. */
 const userSchema = new Schema({
   /** The organization the user belongs to. */
   organizationId: organizationField,

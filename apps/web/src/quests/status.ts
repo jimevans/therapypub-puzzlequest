@@ -1,5 +1,5 @@
 // The values of the API's quest and stop statuses that screens act on.
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 
 type QuestStatus = Schemas["QuestStatus"];
 type StopStatus = Schemas["StopStatus"];

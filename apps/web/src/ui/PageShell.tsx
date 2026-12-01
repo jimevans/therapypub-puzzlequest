@@ -42,7 +42,7 @@ export function PageShell({
             width="37"
             height="36"
           />
-          PuzzleQuest
+          Quest Offscreen
         </a>
         <AccountLinks />
       </header>

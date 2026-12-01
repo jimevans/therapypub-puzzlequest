@@ -41,7 +41,7 @@ export function FollowPuzzle() {
         <NotAvailable what="puzzle" />
       ) : view.data ? (
         <>
-          <title>{`${view.data.puzzle.displayName} · PuzzleQuest`}</title>
+          <title>{`${view.data.puzzle.displayName} · Quest Offscreen`}</title>
           <Link
             className={styles.questLink}
             to={`/monitor/quest/${encodeURIComponent(name)}`}

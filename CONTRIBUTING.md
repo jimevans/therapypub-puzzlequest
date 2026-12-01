@@ -1,6 +1,6 @@
-# Contributing to PuzzleQuest
+# Contributing to Quest Offscreen
 
-This guide is for anyone changing PuzzleQuest's code: what to set up, how
+This guide is for anyone changing Quest Offscreen's code: what to set up, how
 work is organized, and the rules the code keeps, with the reasons for them.
 The [README](README.md) covers setting up, running, testing, and deploying in
 detail. The reasoning behind the larger choices is in
@@ -11,7 +11,7 @@ detail. The reasoning behind the larger choices is in
 1. Follow the README's **Local setup**: Node 24, a local MongoDB, `npm ci`, and
    an `apps/api/.env` copied from `.env.example`.
 2. Fill your database with sample data, and sign in as `admin` with the
-   password `puzzlequest sample`:
+   password `questoffscreen sample`:
 
    ```bash
    npm run seed
@@ -64,7 +64,7 @@ npm run lint
 npm run typecheck
 npm run format:check      # npm run format fixes it
 npm run build
-npm run size --workspace=@puzzlequest/web
+npm run size --workspace=@questoffscreen/web
 npm run test:coverage
 npm run test:e2e          # Chrome and Firefox; see the README's "Browser tests"
 ```
@@ -93,7 +93,7 @@ one is in your way, raise it rather than working around it.
 
 ### The API
 
-- **The web app uses only the public API**, through `@puzzlequest/api-client`,
+- **The web app uses only the public API**, through `@questoffscreen/api-client`,
   as any other client must: a lint rule stops it importing the server's code.
   Anything a screen needs, the API offers to every client.
 - **Each route is defined once,** with `defineRoute` in
@@ -169,9 +169,9 @@ one is in your way, raise it rather than working around it.
    problems it can report.
 4. Run `npm run generate:api`, and commit the regenerated client. If a
    live-update message gained something, record it with
-   `npm run accept-live-updates --workspace=@puzzlequest/api-client`; if a
+   `npm run accept-live-updates --workspace=@questoffscreen/api-client`; if a
    push notification did, with
-   `npm run accept-push-notifications --workspace=@puzzlequest/api-client`.
+   `npm run accept-push-notifications --workspace=@questoffscreen/api-client`.
 5. Add a line to `CHANGELOG.md`'s "Unreleased" section.
 
 **A screen:**

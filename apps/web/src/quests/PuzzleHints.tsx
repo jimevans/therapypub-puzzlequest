@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { formatPenalty } from "./clock";
 import styles from "./PuzzleContent.module.css";
 

@@ -1,4 +1,4 @@
-import { type Schemas, createApiClient } from "@puzzlequest/api-client";
+import { type Schemas, createApiClient } from "@questoffscreen/api-client";
 
 /** The client of this site's API. */
 export const api = createApiClient(`${location.origin}/api/v1`);

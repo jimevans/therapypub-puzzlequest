@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 
 /** What the forms for signing up and editing a profile ask for. */
 export interface AccountFormValues {

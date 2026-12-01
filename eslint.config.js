@@ -74,13 +74,13 @@ export default defineConfig([
           patterns: [
             {
               group: [
-                "@puzzlequest/api",
-                "@puzzlequest/api/*",
+                "@questoffscreen/api",
+                "@questoffscreen/api/*",
                 "**/apps/api/**",
                 "**/api/src/**",
               ],
               message:
-                "The web app uses only the public API, through @puzzlequest/api-client.",
+                "The web app uses only the public API, through @questoffscreen/api-client.",
             },
           ],
         },

@@ -8,7 +8,7 @@ import styles from "./Home.module.css";
 export function Landing() {
   return (
     <>
-      <title>PuzzleQuest</title>
+      <title>Quest Offscreen</title>
       <h1>Welcome to the PuzzleMaster's domain</h1>
       <p>Are you ready to play?</p>
       <div className={styles.landingActions}>

@@ -36,7 +36,7 @@ const destination: DestinationStream = {
 export const logger: Logger = pino(
   {
     level: config.PQ_LOG_LEVEL,
-    base: { service: "puzzlequest" },
+    base: { service: "questoffscreen" },
     timestamp: pino.stdTimeFunctions.isoTime,
     redact: {
       paths: [

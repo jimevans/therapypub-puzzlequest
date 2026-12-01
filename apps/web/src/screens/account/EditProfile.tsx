@@ -1,4 +1,4 @@
-import type { Schemas } from "@puzzlequest/api-client";
+import type { Schemas } from "@questoffscreen/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
@@ -111,7 +111,7 @@ export function EditProfile() {
 
   return (
     <>
-      <title>Edit details · PuzzleQuest</title>
+      <title>Edit details · Quest Offscreen</title>
       {gone ? (
         <>
           <h1>User not found</h1>

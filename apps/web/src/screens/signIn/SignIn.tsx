@@ -31,7 +31,7 @@ export function SignIn() {
 
   return (
     <>
-      <title>Sign in · PuzzleQuest</title>
+      <title>Sign in · Quest Offscreen</title>
       <h1>Sign in</h1>
       {signIn.error && <Banner tone="danger">{messageOf(signIn.error)}</Banner>}
       <form

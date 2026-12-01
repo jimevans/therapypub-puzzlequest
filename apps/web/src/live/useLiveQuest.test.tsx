@@ -1,4 +1,7 @@
-import { type FollowQuestOptions, followQuest } from "@puzzlequest/api-client";
+import {
+  type FollowQuestOptions,
+  followQuest,
+} from "@questoffscreen/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -6,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { questQueryKey, useLiveQuest } from "./useLiveQuest";
 
 const { post } = vi.hoisted(() => ({ post: vi.fn() }));
-vi.mock("@puzzlequest/api-client", () => ({ followQuest: vi.fn() }));
+vi.mock("@questoffscreen/api-client", () => ({ followQuest: vi.fn() }));
 vi.mock("../api", () => ({
   api: { POST: post },
   dataOrThrow: (result: { data: unknown }) => result.data,
