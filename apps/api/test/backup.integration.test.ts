@@ -294,7 +294,8 @@ describe("the backup command", { timeout: 30000 }, () => {
 
     const left = await readdir(backups);
     expect(left).not.toContain(".partial-2026-01-01T03-00-00Z");
-    expect(left.filter((name) => name.startsWith("2026-11-"))).toHaveLength(1);
+    // The backup just made, named for today.
+    expect(left.filter((name) => !name.startsWith("2026-10-"))).toHaveLength(1);
     // The newest 14, and the newest of each earlier week.
     expect(left).toHaveLength(14 + 1);
   });
