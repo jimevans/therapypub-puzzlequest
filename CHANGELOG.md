@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-01
+
 ### Everyone
 
 - PuzzleQuest is now Quest Offscreen, on every page, email, page title and
