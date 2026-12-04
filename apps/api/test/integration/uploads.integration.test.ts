@@ -487,4 +487,16 @@ describe("POST /api/v1/puzzle-media", () => {
     // Sending 100 MB can take longer than the default 5 seconds on a busy
     // machine, such as a CI runner measuring coverage.
   }, 30000);
+
+  it("keeps the puzzle's file when a replacement is too large", async () => {
+    await signInAs("admin");
+    expect((await upload()).status).toBe(201);
+
+    const response = await upload({
+      contents: Buffer.alloc(MAXIMUM_PUZZLE_MEDIA_BYTES + 1),
+    });
+
+    expect(response.status).toBe(413);
+    expect(await readFile(uploadedFile, "utf8")).toBe("fake image bytes");
+  }, 30000);
 });

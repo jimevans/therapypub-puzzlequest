@@ -8,6 +8,12 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Administrators
+
+- Uploading a replacement for a puzzle's picture, recording or film that's
+  too large, or that stops part way, keeps the file the puzzle had; it was
+  lost.
+
 ## 1.4.0 — 2026-12-01
 
 ### Everyone

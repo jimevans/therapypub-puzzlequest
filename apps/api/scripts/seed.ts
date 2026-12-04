@@ -7,7 +7,6 @@
 //
 // It runs only with PQ_RUNTIME_ENVIRONMENT=development, as a local .env sets
 // it, so it can't touch a real site's data.
-import { rm, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import mongoose from "mongoose";
 import QRCode from "qrcode";
@@ -15,7 +14,7 @@ import { config } from "../src/config.js";
 import { AuthorizationLevel, UserModel } from "../src/models/user.model.js";
 import { PuzzleType } from "../src/models/puzzle.model.js";
 import { ensureDefaultOrganization } from "../src/models/organization.model.js";
-import { puzzleDataDirectory } from "../src/paths.js";
+import { mediaPathOf, mediaStore } from "../src/media/index.js";
 import { redirectLog } from "../src/logger.js";
 import * as PuzzleService from "../src/services/puzzle.service.js";
 import * as QuestService from "../src/services/quest.service.js";
@@ -116,7 +115,7 @@ export async function seed(reset: boolean): Promise<void> {
   if (reset) {
     await db.dropDatabase();
     for (const file of Object.values(MEDIA)) {
-      await rm(path.join(puzzleDataDirectory, file), { force: true });
+      await mediaStore.remove(file);
     }
   } else if ((await UserModel.estimatedDocumentCount()) > 0) {
     throw new Error(
@@ -160,12 +159,11 @@ export async function seed(reset: boolean): Promise<void> {
     );
   }
 
-  await mkdir(puzzleDataDirectory, { recursive: true });
-  await QRCode.toFile(
-    path.join(puzzleDataDirectory, MEDIA.picture),
-    "Count the bridges you can see from the pier."
+  await mediaStore.put(
+    MEDIA.picture,
+    await QRCode.toBuffer("Count the bridges you can see from the pier.")
   );
-  await writeFile(path.join(puzzleDataDirectory, MEDIA.sound), chime());
+  await mediaStore.put(MEDIA.sound, chime());
 
   const puzzles: PuzzleService.PuzzleDefinition[] = [
     {
@@ -192,7 +190,7 @@ export async function seed(reset: boolean): Promise<void> {
       name: "skyline",
       displayName: "The Skyline",
       type: PuzzleType.IMAGE,
-      text: `/puzzleData/${MEDIA.picture}`,
+      text: mediaPathOf(MEDIA.picture),
       solutionKeyword: "three",
       solutionDisplayText: "Three bridges",
       hints: [
@@ -207,7 +205,7 @@ export async function seed(reset: boolean): Promise<void> {
       name: "chime",
       displayName: "The Chime",
       type: PuzzleType.AUDIO,
-      text: `/puzzleData/${MEDIA.sound}`,
+      text: mediaPathOf(MEDIA.sound),
       solutionKeyword: "bell",
       solutionDisplayText: "A bell",
       hints: [

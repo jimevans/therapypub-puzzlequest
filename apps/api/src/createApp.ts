@@ -10,7 +10,8 @@ import { contentSecurityPolicy } from "./middleware/contentSecurityPolicy.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { logRequests } from "./middleware/requestLogging.js";
 import { requireSameOrigin } from "./middleware/sameOrigin.js";
-import { publicDirectory, puzzleDataDirectory } from "./paths.js";
+import { publicDirectory } from "./paths.js";
+import { MEDIA_ROUTE, mediaStore } from "./media/index.js";
 import { V1Router } from "./api/v1/index.js";
 import { AdminRouter } from "./routes/admin.js";
 import { ApiReferenceRouter } from "./routes/apiReference.js";
@@ -70,7 +71,7 @@ export function createApp(): Express {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   app.use(express.static(publicDirectory));
-  app.use("/puzzleData", express.static(puzzleDataDirectory));
+  app.use(MEDIA_ROUTE, mediaStore.serve);
   app.use(WebRouter);
 
   app.use(cookieParser());
@@ -95,7 +96,7 @@ export function createApp(): Express {
       (req.method === "GET" || req.method === "HEAD") &&
       !/\.[^/]*$/.test(req.path) &&
       !req.path.startsWith("/api/") &&
-      !req.path.startsWith("/puzzleData/");
+      !req.path.startsWith(`${MEDIA_ROUTE}/`);
     if (isPage) {
       sendWebAppNotFound(req, res);
       return;

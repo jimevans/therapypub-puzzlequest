@@ -6,22 +6,14 @@
 // README for turning nightly backups on.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import {
-  copyFile,
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
 import mongoose from "mongoose";
+import { FolderMediaStore, type MediaStore } from "../media/index.js";
 import { EmailVerificationModel } from "../models/emailVerification.model.js";
 import { OrganizationModel } from "../models/organization.model.js";
 import { PasswordResetModel } from "../models/passwordReset.model.js";
@@ -97,38 +89,32 @@ export function backupNameAt(when: Date): string {
 }
 
 /**
+ * Computes the SHA-256 checksum of some bytes.
+ * @param bytes the bytes
+ * @returns the checksum, in hexadecimal
+ */
+async function checksumOfBytes(bytes: Readable): Promise<string> {
+  const hash = createHash("sha256");
+  await pipeline(bytes, hash);
+  return hash.digest("hex");
+}
+
+/**
  * Computes a file's SHA-256 checksum.
  * @param file the file
  * @returns the checksum, in hexadecimal
  */
 async function checksumOf(file: string): Promise<string> {
-  const hash = createHash("sha256");
-  await pipeline(createReadStream(file), hash);
-  return hash.digest("hex");
+  return checksumOfBytes(createReadStream(file));
 }
 
 /**
- * Lists the files under a folder, by their paths relative to it. Links are
- * left out, so a backup never follows one out of the folder.
- * @param folder the folder
- * @returns the relative paths, sorted; none if the folder doesn't exist
+ * The media copied into a backup, as a store of its own.
+ * @param backup the backup's folder
+ * @returns its media
  */
-async function filesUnder(folder: string): Promise<string[]> {
-  let entries;
-  try {
-    entries = await readdir(folder, { recursive: true, withFileTypes: true });
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-      return [];
-    }
-    throw err;
-  }
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) =>
-      path.relative(folder, path.join(entry.parentPath, entry.name))
-    )
-    .sort();
+function mediaOf(backup: string): MediaStore {
+  return new FolderMediaStore(path.join(backup, MEDIA_FOLDER));
 }
 
 /**
@@ -151,7 +137,7 @@ async function collectionsOf(db: Db): Promise<string[]> {
 export interface BackupOptions {
   db: Db;
   /** Where uploaded media is. */
-  mediaDirectory: string;
+  media: MediaStore;
   /** The folder backups go in, each in a folder of its own. */
   backupsDirectory: string;
   /** The Git commit the app is running. */
@@ -168,7 +154,7 @@ export interface BackupOptions {
  */
 export async function createBackup({
   db,
-  mediaDirectory,
+  media,
   backupsDirectory,
   commit,
   now = new Date(),
@@ -217,10 +203,10 @@ export async function createBackup({
     };
   }
 
-  for (const file of await filesUnder(mediaDirectory)) {
+  for (const { name: file } of await media.list()) {
     const copy = path.join(partial, MEDIA_FOLDER, file);
     await mkdir(path.dirname(copy), { recursive: true, mode: 0o700 });
-    await copyFile(path.join(mediaDirectory, file), copy);
+    await pipeline(await media.read(file), createWriteStream(copy));
     manifest.media[file] = {
       bytes: (await stat(copy)).size,
       sha256: await checksumOf(copy),
@@ -315,34 +301,28 @@ export async function verifyBackup(backup: string): Promise<string[]> {
   if (problems.length > 0) {
     return problems;
   }
-  problems.push(
-    ...(await mediaProblems(
-      path.join(backup, MEDIA_FOLDER),
-      manifest,
-      "backup"
-    ))
-  );
+  problems.push(...(await mediaProblems(mediaOf(backup), manifest, "backup")));
   return problems;
 }
 
 /**
- * Checks a media folder holds exactly the files a manifest lists.
- * @param folder the folder
+ * Checks media holds exactly the files a manifest lists.
+ * @param media the media
  * @param manifest the manifest
  * @param what which copy it is, for the messages
  * @returns what's wrong, one line each
  */
 async function mediaProblems(
-  folder: string,
+  media: MediaStore,
   manifest: Manifest,
   what: string
 ): Promise<string[]> {
   const problems: string[] = [];
-  const present = new Set(await filesUnder(folder));
+  const present = new Set((await media.list()).map((file) => file.name));
   for (const [file, { sha256 }] of Object.entries(manifest.media)) {
     if (!present.has(file)) {
       problems.push(`The ${what}'s media is missing ${file}`);
-    } else if ((await checksumOf(path.join(folder, file))) !== sha256) {
+    } else if ((await checksumOfBytes(await media.read(file))) !== sha256) {
       problems.push(`The ${what}'s copy of ${file} isn't the one backed up`);
     }
     present.delete(file);
@@ -354,16 +334,16 @@ async function mediaProblems(
 }
 
 /**
- * Checks a database and media folder hold what a backup does.
+ * Checks a database and media hold what a backup does.
  * @param backup the backup's folder
  * @param db the database
- * @param mediaDirectory the media folder
+ * @param media the media
  * @returns what's different, one line each; none if they match
  */
 export async function verifyRestored(
   backup: string,
   db: Db,
-  mediaDirectory: string
+  media: MediaStore
 ): Promise<string[]> {
   const problems: string[] = [];
   const manifest = await readManifest(backup);
@@ -377,9 +357,7 @@ export async function verifyRestored(
       );
     }
   }
-  problems.push(
-    ...(await mediaProblems(mediaDirectory, manifest, "restored site"))
-  );
+  problems.push(...(await mediaProblems(media, manifest, "restored site")));
   return problems;
 }
 
@@ -393,10 +371,10 @@ export interface RestoreOptions {
   /** The database to restore into, through the app's models' connection. */
   connection: mongoose.Connection;
   /** Where media goes. */
-  mediaDirectory: string;
+  media: MediaStore;
   /**
    * The database's name, to confirm replacing what's in it. Without it, a
-   * restore goes only into an empty database and media folder.
+   * restore goes only into an empty database and media store.
    */
   confirm?: string;
 }
@@ -412,7 +390,7 @@ export interface RestoreOptions {
 export async function restoreBackup({
   backup,
   connection,
-  mediaDirectory,
+  media,
   confirm,
 }: RestoreOptions): Promise<Manifest> {
   const db = connection.db!;
@@ -428,11 +406,10 @@ export async function restoreBackup({
       await Promise.all(
         existing.map((name) => db.collection(name).estimatedDocumentCount())
       )
-    ).some((count) => count > 0) ||
-    (await filesUnder(mediaDirectory)).length > 0;
+    ).some((count) => count > 0) || (await media.list()).length > 0;
   if (hasData && confirm !== db.databaseName) {
     throw new RestoreRefusedError(
-      `Database ${db.databaseName} or the media folder already holds data. To replace it, confirm with the database's name: --confirm ${db.databaseName}`
+      `Database ${db.databaseName} or the media (${media.location}) already holds data. To replace it, confirm with the database's name: --confirm ${db.databaseName}`
     );
   }
 
@@ -453,18 +430,11 @@ export async function restoreBackup({
     }
   }
 
-  await rm(mediaDirectory, { recursive: true, force: true });
-  await mkdir(mediaDirectory, { recursive: true });
+  // verifyBackup has refused names leading out of the media, as stores do.
+  await media.removeAll();
+  const copies = mediaOf(backup);
   for (const file of Object.keys(manifest.media)) {
-    const target = path.resolve(mediaDirectory, file);
-    // A backup names files inside the media folder, never outside it.
-    if (!target.startsWith(path.resolve(mediaDirectory) + path.sep)) {
-      throw new Error(
-        `The backup names a file outside the media folder: ${file}`
-      );
-    }
-    await mkdir(path.dirname(target), { recursive: true });
-    await copyFile(path.join(backup, MEDIA_FOLDER, file), target);
+    await media.put(file, await copies.read(file));
   }
 
   for (const model of MODELS) {
@@ -474,7 +444,7 @@ export async function restoreBackup({
     ).syncIndexes();
   }
 
-  const differences = await verifyRestored(backup, db, mediaDirectory);
+  const differences = await verifyRestored(backup, db, media);
   if (differences.length > 0) {
     throw new Error(
       `The restore doesn't match the backup:\n${differences.join("\n")}`

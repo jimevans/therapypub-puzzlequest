@@ -10,6 +10,7 @@ import {
   createPuzzleBody,
   updatePuzzleBody,
 } from "../../schemas/puzzle.schemas.js";
+import { mediaPathOf } from "../../media/index.js";
 import * as PuzzleService from "../../services/puzzle.service.js";
 import { pageQuery, pageSchema } from "../paging.js";
 import { Problems, sendProblem, sendServiceProblem } from "../problems.js";
@@ -209,7 +210,7 @@ export const puzzleRoutes = [
         );
         return;
       }
-      const path = `/puzzleData/${req.file.filename}`;
+      const path = mediaPathOf(req.file.filename);
       res.status(201).location(path).json({ path });
     },
   }),

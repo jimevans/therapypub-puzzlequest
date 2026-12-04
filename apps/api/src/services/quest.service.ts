@@ -1,5 +1,4 @@
 import { randomUUID } from "crypto";
-import path from "path";
 import { marked, type Token } from "marked";
 import mongoose, { type PipelineStage, type Types } from "mongoose";
 import QRCode from "qrcode";
@@ -49,7 +48,7 @@ import {
   QuestPuzzleStatus,
 } from "../models/quest.model.js";
 import { TeamModel, UserModel } from "../models/user.model.js";
-import { storageDirectory } from "../paths.js";
+import { mediaNameOf, mediaStore, readAll } from "../media/index.js";
 import type { ServiceResult } from "../types.js";
 import { type Page, type PageQuery, findPage } from "../api/paging.js";
 import * as PuzzleService from "./puzzle.service.js";
@@ -2874,8 +2873,13 @@ export async function getQuestRunBook(
           .forEach((token) => processMarkdownToken(token, pdfDoc));
         pdfDoc.text("");
       } else if (puzzleDetail.type === 1) {
-        const image = path.join(storageDirectory, puzzleDetail.text);
-        pdfDoc.image(image, {
+        const name = mediaNameOf(puzzleDetail.text);
+        if (name === undefined) {
+          throw new Error(
+            `${puzzleDetail.name}'s picture isn't one of this site's media files`
+          );
+        }
+        pdfDoc.image(await readAll(mediaStore, name), {
           fit: [72 * 6.5, 72 * 8.5],
           align: "center",
           valign: "center",
