@@ -24,6 +24,15 @@ description at `/api/v1/openapi.json`.
   media is kept.
 - Backups and restores copy the media of whichever is configured: the
   folder or the bucket.
+- The server can run in Docker on a server of its own: a container image,
+  published to GitHub's container registry from `main` and each release,
+  and `deploy/`, with Docker Compose running Caddy (for HTTPS), the app,
+  and SeaweedFS (a bucket for puzzle media), and scripts to set it up,
+  update it to a version and back it up. See the README's "Deployment with
+  Docker".
+- A media command, `node apps/api/dist/media/cli.js`, copies a folder of
+  media into the media store (`import`), as moving from the old server
+  does, and lists what the store holds (`list`).
 
 ## 1.4.0 — 2026-12-01
 

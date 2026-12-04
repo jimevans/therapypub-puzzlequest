@@ -1,0 +1,22 @@
+# Caddy, in front of the app and the media bucket. It gets and renews each
+# host name's HTTPS certificate from Let's Encrypt, sends plain HTTP to
+# HTTPS, and passes requests on. The host names come from .env (see
+# compose.yaml).
+
+# The website, the API and the apps' server: every request to the app,
+# websockets included. The app itself sends page visits on the
+# infrastructure address to the website's (PQ_INFRASTRUCTURE_URL).
+{$SITE_HOSTS} {
+	reverse_proxy app:3000
+}
+
+# Puzzle media, for anyone to read: a file's address is its key in the
+# bucket. Only reading; uploads go through the app, which checks who's asking.
+{$MEDIA_HOST} {
+	@read method GET HEAD
+	handle @read {
+		rewrite * /media{uri}
+		reverse_proxy seaweedfs:8333
+	}
+	respond 405
+}

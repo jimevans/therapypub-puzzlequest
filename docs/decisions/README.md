@@ -32,6 +32,7 @@ ask.
 - [0025. The puzzle master's messages and challenges reach the apps too](0025-puzzle-master-challenges-in-the-apps.md)
 - [0026. Quest Offscreen, on a public domain and an infrastructure domain](0026-quest-offscreen.md)
 - [0027. Puzzle media in a store: the server's folder, or an S3-compatible bucket](0027-media-stores.md)
+- [0028. The server runs in Docker on a VPS, from an image CI builds](0028-docker-deployment.md)
 
 To add one, copy the shape of an existing record (status, date, context,
 decision, consequences, alternatives), number it next, and add it here. A

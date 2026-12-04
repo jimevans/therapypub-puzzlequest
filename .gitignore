@@ -114,3 +114,12 @@ storage/
 # Apple push notification signing keys, which never belong in the repository.
 *.p8
 .s3-test-server/
+
+# The Docker server's own settings, secrets and data (see deploy/setup.sh).
+deploy/.env
+deploy/app.env
+deploy/backup.env
+deploy/seaweedfs.json
+deploy/media/
+deploy/keys/
+deploy/backups/
