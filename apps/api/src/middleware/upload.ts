@@ -1,7 +1,7 @@
-import path from "path";
-import type { RequestHandler } from "express";
+import { PassThrough } from "node:stream";
+import type { Request, RequestHandler } from "express";
 import multer from "multer";
-import { puzzleDataDirectory } from "../paths.js";
+import { type MediaStore, mediaStore } from "../media/index.js";
 import { getErrorMessage, toError } from "../errors.js";
 import { Problems, type ProblemType } from "../api/problems.js";
 
@@ -70,8 +70,8 @@ class UploadError extends Error {
 /**
  * Gets the name to store an uploaded puzzle media file under, or throws if the
  * puzzle name or file extension is unacceptable. The name is the puzzle name
- * plus the lowercased extension, and must resolve to a file directly inside
- * the puzzle data directory.
+ * plus the lowercased extension: a file directly in the media store, never in
+ * a folder of it.
  * @param puzzleName the puzzle name from the request
  * @param fileExtension the file extension from the request
  * @returns the file name
@@ -99,9 +99,7 @@ export function getPuzzleMediaFileName(
     puzzleName !== "" &&
     !puzzleName.startsWith(".") &&
     // eslint-disable-next-line no-control-regex -- rejecting control characters
-    !/[/\\\u0000-\u001f\u007f]/.test(puzzleName) &&
-    path.dirname(path.resolve(puzzleDataDirectory, fileName)) ===
-      puzzleDataDirectory;
+    !/[/\\\u0000-\u001f\u007f]/.test(puzzleName);
   if (!isSafeName) {
     throw new UploadError(
       Problems.invalidUpload,
@@ -138,26 +136,67 @@ function reportUploadErrors(middleware: RequestHandler): RequestHandler {
 }
 
 /**
- * Stores a puzzle media file sent in the "binary" field in the puzzle data
- * directory, named after the puzzle. The "puzzleName" and "fileExtension"
- * fields must come before the file; they are checked before anything is
- * written.
+ * A multer storage engine that keeps uploaded files in a media store, as they
+ * arrive, without holding them in memory. A file cut short, by the size limit
+ * or by the client going away, replaces nothing.
+ * @param store the store
+ * @param nameOf the name to keep a request's file under
+ * @returns the storage engine
+ */
+export function mediaStorage(
+  store: MediaStore,
+  nameOf: (req: Request) => string
+): multer.StorageEngine {
+  return {
+    _handleFile(req, file, cb) {
+      let name: string;
+      try {
+        name = nameOf(req);
+      } catch (err) {
+        cb(toError(err));
+        return;
+      }
+      // At the limit, busboy ends the file early rather than failing it: the
+      // body is failed instead, so the store keeps nothing. The file stream
+      // itself is drained, not destroyed: multer takes a destroyed one as a
+      // failed write, and then answers without waiting for the store.
+      const body = new PassThrough();
+      file.stream.once("limit", () => {
+        file.stream.unpipe(body);
+        file.stream.resume();
+        body.destroy(
+          new UploadError(
+            Problems.uploadTooLarge,
+            "The uploaded file is too large"
+          )
+        );
+      });
+      file.stream.once("error", (err) => body.destroy(err));
+      file.stream.pipe(body);
+      store.put(name, body).then(
+        () => cb(null, { filename: name }),
+        (err: unknown) => cb(toError(err))
+      );
+    },
+    _removeFile(req, file, cb) {
+      store.remove(file.filename).then(
+        () => cb(null),
+        (err: unknown) => cb(toError(err))
+      );
+    },
+  };
+}
+
+/**
+ * Stores a puzzle media file sent in the "binary" field in the media store,
+ * named after the puzzle. The "puzzleName" and "fileExtension" fields must
+ * come before the file; they are checked before anything is written.
  */
 export const uploadPuzzleMedia = reportUploadErrors(
   multer({
-    storage: multer.diskStorage({
-      destination: puzzleDataDirectory,
-      filename: (req, file, cb) => {
-        try {
-          cb(
-            null,
-            getPuzzleMediaFileName(req.body.puzzleName, req.body.fileExtension)
-          );
-        } catch (err) {
-          cb(toError(err), "");
-        }
-      },
-    }),
+    storage: mediaStorage(mediaStore, (req) =>
+      getPuzzleMediaFileName(req.body.puzzleName, req.body.fileExtension)
+    ),
     limits: { fileSize: MAXIMUM_PUZZLE_MEDIA_BYTES, files: 1 },
     fileFilter: (req, file, cb) => {
       try {

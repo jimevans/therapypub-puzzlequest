@@ -5,7 +5,7 @@
 //   node dist/backup/cli.js restore BACKUP [--media FOLDER] [--confirm DATABASE]
 //
 // The database comes from PQ_MONGODB_URI, as for the server; the media is
-// the server's uploaded media unless --media says otherwise; backups go in
+// the server's media store unless --media names a folder instead; backups go in
 // ~/backups unless --to says otherwise. A backup says nothing when it works,
 // so a cron job only reports failures. See the README for turning nightly
 // backups on, and for restoring.
@@ -16,7 +16,7 @@ import { parseArgs } from "node:util";
 import mongoose from "mongoose";
 import { runIfStarted } from "../command.js";
 import { config } from "../config.js";
-import { puzzleDataDirectory } from "../paths.js";
+import { FolderMediaStore, mediaStore } from "../media/index.js";
 import { runningCommit } from "../version.js";
 import {
   createBackup,
@@ -55,7 +55,7 @@ export async function run(args: string[]): Promise<number> {
     },
   });
   const [command, backup] = positionals;
-  const mediaDirectory = path.resolve(values.media ?? puzzleDataDirectory);
+  const media = values.media ? new FolderMediaStore(values.media) : mediaStore;
 
   if (command === "verify" && backup) {
     const problems = await verifyBackup(backup);
@@ -83,7 +83,7 @@ export async function run(args: string[]): Promise<number> {
       );
       const made = await createBackup({
         db: mongoose.connection.db!,
-        mediaDirectory,
+        media,
         backupsDirectory,
         commit: runningCommit(),
       });
@@ -101,7 +101,7 @@ export async function run(args: string[]): Promise<number> {
     const manifest = await restoreBackup({
       backup: backup!,
       connection: mongoose.connection,
-      mediaDirectory,
+      media,
       confirm: values.confirm,
     });
     say(

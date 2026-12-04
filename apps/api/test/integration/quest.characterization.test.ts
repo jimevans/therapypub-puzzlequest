@@ -1,4 +1,4 @@
-import path from "node:path";
+import { Readable } from "node:stream";
 // Characterization tests for the quest service: they record what the service
 // does today, including behavior that is probably wrong, so that the Phase 1
 // state machine rewrite changes behavior only on purpose. Tests whose names
@@ -22,6 +22,7 @@ const { QuestModel, QuestPuzzleStatus, QuestStatus } =
   await import("../../src/models/quest.model.js");
 const QuestService = await import("../../src/services/quest.service.js");
 const PuzzleService = await import("../../src/services/puzzle.service.js");
+const { mediaStore } = await import("../../src/media/index.js");
 const { Puzzle } = PuzzleService;
 const { User, UserTeam } = await import("../../src/services/user.service.js");
 const { AuthorizationLevel, TeamModel, UserModel } =
@@ -1601,23 +1602,41 @@ describe("getQuestRunBook", () => {
     expect(calls.at(-1)).toEqual(["end"]);
   });
 
-  it("prints an image puzzle's media from storage", async () => {
+  it("prints an image puzzle's media from the media store", async () => {
+    // Read from the store, not the disk, which other test files share.
+    const picture = Buffer.from("a picture of the riddle");
+    const read = vi
+      .spyOn(mediaStore, "read")
+      .mockImplementation(async () => Readable.from([picture]));
+    try {
+      await createQuest(["fruit"]);
+      await PuzzleModel.updateOne(
+        { name: "fruit" },
+        { type: 1, text: "/puzzleData/riddle.png" }
+      );
+      const { pdfDoc, calls } = createPdfRecorder();
+
+      await QuestService.getQuestRunBook("test-quest", pdfDoc);
+
+      expect(read).toHaveBeenCalledWith("riddle.png");
+      const image = calls.find(([method]) => method === "image");
+      expect(image?.[1]).toEqual(picture);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it("returns 500 for an image puzzle whose picture isn't a media file", async () => {
     await createQuest(["fruit"]);
     await PuzzleModel.updateOne(
       { name: "fruit" },
-      { type: 1, text: "/puzzleData/riddle.png" }
+      { type: 1, text: "https://example.com/riddle.png" }
     );
-    const { pdfDoc, calls } = createPdfRecorder();
+    const { pdfDoc } = createPdfRecorder();
 
-    await QuestService.getQuestRunBook("test-quest", pdfDoc);
+    const result = await QuestService.getQuestRunBook("test-quest", pdfDoc);
 
-    const image = calls.find(([method]) => method === "image");
-    expect(image?.[1]).toBe(
-      path.resolve(
-        import.meta.dirname,
-        "../../../../storage/puzzleData/riddle.png"
-      )
-    );
+    expect(result.status).toBe("error");
   });
 
   it("returns 500 when a puzzle's details are missing", async () => {

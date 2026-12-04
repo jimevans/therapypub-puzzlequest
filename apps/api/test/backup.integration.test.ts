@@ -32,6 +32,7 @@ const {
   verifyBackup,
 } = await import("../src/backup/backup.js");
 const { run } = await import("../src/backup/cli.js");
+const { FolderMediaStore } = await import("../src/media/index.js");
 const { config } = await import("../src/config.js");
 
 const { EJSON, ObjectId } = mongoose.mongo.BSON;
@@ -106,7 +107,7 @@ async function exactly(db: mongoose.mongo.Db, name: string) {
 async function backUp() {
   return createBackup({
     db: mongoose.connection.db!,
-    mediaDirectory: media,
+    media: new FolderMediaStore(media),
     backupsDirectory: backups,
     commit: "abc123",
     now: new Date("2026-11-08T03:00:00.000Z"),
@@ -197,7 +198,7 @@ describe("restoring a backup", { timeout: 30000 }, () => {
     await restoreBackup({
       backup,
       connection: target,
-      mediaDirectory: restoredMedia,
+      media: new FolderMediaStore(restoredMedia),
     });
 
     const db = target.db!;
@@ -225,14 +226,14 @@ describe("restoring a backup", { timeout: 30000 }, () => {
       restoreBackup({
         backup,
         connection: target,
-        mediaDirectory: restoredMedia,
+        media: new FolderMediaStore(restoredMedia),
       })
     ).rejects.toThrow(RestoreRefusedError);
     await expect(
       restoreBackup({
         backup,
         connection: target,
-        mediaDirectory: restoredMedia,
+        media: new FolderMediaStore(restoredMedia),
         confirm: "puzzlequest",
       })
     ).rejects.toThrow("--confirm restored");
@@ -241,7 +242,7 @@ describe("restoring a backup", { timeout: 30000 }, () => {
     await restoreBackup({
       backup,
       connection: target,
-      mediaDirectory: restoredMedia,
+      media: new FolderMediaStore(restoredMedia),
       confirm: "restored",
     });
 
@@ -253,7 +254,11 @@ describe("restoring a backup", { timeout: 30000 }, () => {
     const backup = await backUp();
 
     await expect(
-      restoreBackup({ backup, connection: target, mediaDirectory: media })
+      restoreBackup({
+        backup,
+        connection: target,
+        media: new FolderMediaStore(media),
+      })
     ).rejects.toThrow(RestoreRefusedError);
   });
 
@@ -265,7 +270,7 @@ describe("restoring a backup", { timeout: 30000 }, () => {
       restoreBackup({
         backup,
         connection: target,
-        mediaDirectory: path.join(folder, "restored-media"),
+        media: new FolderMediaStore(path.join(folder, "restored-media")),
       })
     ).rejects.toThrow("The backup isn't whole");
     expect(await target.db!.collection("users").countDocuments()).toBe(0);
