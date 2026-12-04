@@ -18,11 +18,18 @@ export default defineConfig({
     // fall below the overall thresholds; when a change raises coverage, the
     // run raises the thresholds in this file (rounded down), and the change
     // is committed with the tests that raised it. src/app.ts only starts the
-    // server, which tests don't do.
+    // server, which tests don't do. The S3 media store is measured only with
+    // the S3 test server (see scripts/start-s3-test-server.sh), as in CI:
+    // without one, its tests are skipped.
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/app.ts"],
+      exclude: [
+        "src/app.ts",
+        ...(process.env.PQ_TEST_S3_ENDPOINT
+          ? []
+          : ["src/media/s3MediaStore.ts"]),
+      ],
       thresholds: {
         autoUpdate: (threshold) => Math.floor(threshold),
         branches: 88,
