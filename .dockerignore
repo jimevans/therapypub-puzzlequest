@@ -1,0 +1,19 @@
+# Only what the Dockerfile copies matters; leaving the rest out keeps the
+# build context small, and secrets and local data out of images.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/*.p8
+**/.s3-test-server
+.git
+.github
+.claude
+.vscode
+storage
+deploy
+e2e
+!e2e/package.json
+docs
+DEPLOYED_COMMIT
+*.log

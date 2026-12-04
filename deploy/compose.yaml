@@ -1,0 +1,91 @@
+# Quest Offscreen on one server, with Docker Compose: Caddy in front (HTTPS
+# certificates, ports 80 and 443), the app, and SeaweedFS, an S3-compatible
+# bucket for puzzle media. The app keeps no data of its own: the database is
+# MongoDB Atlas, and media is in SeaweedFS's folder, ./media. See the
+# README's "Deployment" section, and docs/decisions/0028-docker-deployment.md.
+#
+# Settings, beside this file (made by setup.sh, never committed):
+#   .env           which version of the app, and the site's host names
+#   app.env        the app's PQ_ settings, secrets among them
+#   seaweedfs.json SeaweedFS's access keys: the app's, and public reading
+#   keys/          the push notification key files, read-only to the app
+name: questoffscreen
+
+# Docker keeps each service's log, in bounds: five files of 10 MB.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_HOSTS: ${SITE_HOSTS:?set SITE_HOSTS in .env}
+      MEDIA_HOST: ${MEDIA_HOST:?set MEDIA_HOST in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The HTTPS certificates, kept across restarts and upgrades.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+    logging: *logging
+
+  app:
+    image: ${QUEST_OFFSCREEN_IMAGE:-ghcr.io/jimevans/therapypub-puzzlequest}:${QUEST_OFFSCREEN_VERSION:?set QUEST_OFFSCREEN_VERSION in .env}
+    restart: unless-stopped
+    # Passes on signals and reaps processes, as an init system would.
+    init: true
+    env_file: app.env
+    environment:
+      PQ_PORT: "3000"
+      # Caddy is the one proxy in front.
+      PQ_TRUST_PROXY: "1"
+      # Media is read from Caddy's media address: SeaweedFS here, or a
+      # cloud bucket given that address later.
+      PQ_MEDIA_PUBLIC_URL: https://${MEDIA_HOST}
+    volumes:
+      - ./keys:/run/keys:ro
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    # Time to finish requests and close live updates on stopping.
+    stop_grace_period: 30s
+    logging: *logging
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    restart: unless-stopped
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=media
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -webdav=false
+    volumes:
+      - ./media:/data
+      - ./seaweedfs.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:8333/healthz
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    logging: *logging
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -38,3 +38,19 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+
+  # The images the server runs on (the Dockerfile's Node) and beside (Caddy
+  # and SeaweedFS in deploy/compose.yaml). Node stays on the major version
+  # in .nvmrc.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly

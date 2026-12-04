@@ -225,7 +225,130 @@ The tests are type-checked with the code. The browser script in
 `apps/api/src/public/script` isn't; ESLint checks it with the browser's
 globals.
 
-## Deployment
+## Deployment with Docker
+
+The site is moving from cPanel to its own server (a VPS) running Docker:
+Caddy in front for HTTPS, the app from an image CI builds, and SeaweedFS
+holding puzzle media as an S3-compatible bucket. MongoDB stays on Atlas. Why,
+and the alternatives, are in
+[decision 0028](docs/decisions/0028-docker-deployment.md). The files are in
+[deploy/](deploy): [compose.yaml](deploy/compose.yaml),
+[Caddyfile](deploy/Caddyfile), and three scripts. Until the move is done,
+the cPanel deployment below is the live one.
+
+The "Image" workflow publishes the image to
+`ghcr.io/jimevans/therapypub-puzzlequest`: tagged `main` from the main
+branch, and `X.Y.Z` (and `X.Y`) from each release tag `vX.Y.Z`. After its
+first publish, make the package public (on GitHub, **Packages**, the
+package's **Package settings**, **Change visibility**), so the server can
+pull it without signing in.
+
+### Setting up the server
+
+Once, as root (or with `sudo`) on the server:
+
+1. Check Docker and its Compose plugin are there (`docker compose version`),
+   and that nothing else is using ports 80 and 443
+   (`ss -ltnp | grep -E ':(80|443) '` shows nothing). Let only SSH, 80 and
+   443 in through the firewall.
+2. Get the deployment files, and set them up:
+
+   ```sh
+   git clone https://github.com/jimevans/therapypub-puzzlequest.git /opt/questoffscreen
+   cd /opt/questoffscreen/deploy
+   ./setup.sh
+   ```
+
+   It makes `.env` (the version and host names), `app.env` (the app's
+   settings), `seaweedfs.json` (the media bucket's keys, also written into
+   `app.env`), and the `media`, `keys` and `backups` folders. None of them is
+   committed.
+
+3. Fill in `.env`: `SITE_HOSTS`, the host names the site answers, and
+   `MEDIA_HOST`, the one media is read from. Each needs a DNS A record
+   pointing at the server before Caddy can get its certificate.
+4. Fill in `app.env`, from the cPanel **Setup Node.js App** page's settings.
+   In Atlas, under **Network Access**, add the server's IP address.
+5. Copy the push notification key files into `keys`, give them to the app's
+   user (`chown -R 1000:1000 keys`), and name them in `app.env` as
+   `/run/keys/FILE`.
+6. Start it, on the newest `main` to begin with: `./update.sh main`. It waits
+   until the app is healthy.
+
+### Updating
+
+```sh
+cd /opt/questoffscreen/deploy
+./update.sh 1.5.0
+```
+
+It records the version in `.env`, downloads that image, replaces the app's
+container, and waits until it's healthy, or shows its log. To go back, run
+it with the previous version. When a release changes the files in
+`deploy/`, its notes say so: run `git pull` first, then `./update.sh`.
+
+### Logs and commands
+
+Each container's log is kept by Docker, five files of 10 MB each:
+`docker compose logs -f app` follows the app's (one JSON object a line, as in
+"The log" below), and `caddy` and `seaweedfs` have their own.
+
+Commands run in a one-off container of the app, with its settings, beside
+the running one:
+
+```sh
+docker compose run --rm --no-deps app node apps/api/dist/admin/cli.js promote USER_NAME
+docker compose run --rm --no-deps app node apps/api/dist/media/cli.js list
+```
+
+### Backups on the server
+
+`backup.sh` makes a backup in `backups`, as described in "Backups" below,
+media included, from the bucket. It says nothing when it works. Run it daily
+from root's crontab (`crontab -e`):
+
+```sh
+0 4 * * * /opt/questoffscreen/deploy/backup.sh
+```
+
+For a database user that can only read, put its connection string in
+`backup.env` beside it, as `PQ_MONGODB_URI=…`. The backups are on the same
+server: copy one off now and then (`scp -r` or `rsync` to your computer). To
+restore one:
+
+```sh
+docker compose run --rm --no-deps -v "$PWD/backups:/backups" app node apps/api/dist/backup/cli.js restore /backups/NAME --confirm DATABASE
+```
+
+### Moving from cPanel
+
+1. **Test** on test host names (`.env`'s examples) with a copy of the
+   database, so two servers never write to the same one: restore a cPanel
+   backup into a new Atlas database, and name that database in `app.env`'s
+   `PQ_MONGODB_URI`. Set `PQ_BASE_URL` to the test site's address and leave
+   `PQ_INFRASTRUCTURE_URL` empty. Try the site, and run the browser tests
+   against it.
+2. **Copy the media**: download `storage/puzzleData` from cPanel's File
+   Manager (compress it first), copy it to the server, and import it into the
+   bucket, then check with `list`:
+
+   ```sh
+   docker compose run --rm --no-deps -v /path/to/puzzleData:/import:ro app node apps/api/dist/media/cli.js import /import
+   ```
+
+3. **Switch**: a few days before, lower the DNS records' TTL. Then set
+   `app.env` to production (the production database, `PQ_BASE_URL`,
+   `PQ_INFRASTRUCTURE_URL`) and `.env`'s `SITE_HOSTS` to
+   `play.questoffscreen.com, thepuzzlequest.com`, run `./update.sh`, and
+   change those names' **A records** to the server. Change nothing else: if
+   cPanel hosts the domain's email, its MX records, and SendGrid's records,
+   stay as they are. Twilio and the apps use thepuzzlequest.com, so they
+   follow.
+4. **Keep cPanel** running for a week or two, in case you switch back (the
+   A records again). Then stop its app, remove its cron jobs, and remove its
+   address from Atlas.
+
+## Deployment on cPanel (until the move to Docker)
 
 The hosting environment (cPanel) starts the application through
 [apps/api/loader.cjs](apps/api/loader.cjs), which loads the compiled `apps/api/dist/app.js`.
@@ -550,6 +673,11 @@ every pull request and on every push to `main`:
   The browser tests depend on them through WebdriverIO. Remove those
   overrides once `mocha` and `readdir-glob` accept `minimatch` 11.
 
+The "Image" workflow ([.github/workflows/image.yml](.github/workflows/image.yml))
+builds the server's container image on every pull request and starts it
+with a database, checking it becomes healthy and serves the site; from
+`main` and release tags it also publishes it (see "Deployment with Docker").
+
 Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly
-update PRs for npm packages and GitHub Actions. Minor and patch npm updates
+update PRs for npm packages, GitHub Actions, and the Docker images. Minor and patch npm updates
 are grouped into one PR. Each major update gets its own PR.
