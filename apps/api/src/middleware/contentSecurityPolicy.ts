@@ -21,6 +21,14 @@ function websocketOrigin(req: IncomingMessage): string {
 }
 
 /**
+ * Where puzzle media comes from besides this site: the media bucket's public
+ * address, when media is kept in one (see the media store).
+ */
+const mediaOrigins = config.PQ_MEDIA_PUBLIC_URL
+  ? [new URL(config.PQ_MEDIA_PUBLIC_URL).origin]
+  : [];
+
+/**
  * The Content Security Policy: which sources pages may load scripts,
  * styles, and other content from. Scripts must come from this site or carry
  * the response's nonce, so a script injected into a page doesn't run.
@@ -35,9 +43,9 @@ export const contentSecurityPolicy = helmet.contentSecurityPolicy({
     styleSrc: ["'self'"],
     // Puzzle text is Markdown, which may show images from other sites; the
     // puzzle editor previews files the admin picks as blob: URLs; QR codes
-    // are data: URLs.
-    imgSrc: ["'self'", "data:", "blob:", "https:"],
-    mediaSrc: ["'self'", "blob:"],
+    // are data: URLs. Puzzle media may come from the media bucket.
+    imgSrc: ["'self'", "data:", "blob:", "https:", ...mediaOrigins],
+    mediaSrc: ["'self'", "blob:", ...mediaOrigins],
     connectSrc: ["'self'", websocketOrigin],
     workerSrc: ["'self'"],
     fontSrc: ["'self'"],

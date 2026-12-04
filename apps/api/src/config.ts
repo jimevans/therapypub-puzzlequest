@@ -228,6 +228,42 @@ const configSchema = z
           return { path, account: parsed.data };
         })
     ),
+
+    // Where uploaded puzzle media is kept. Unset, it's the storage/puzzleData
+    // folder on this server. Set, it's a bucket in an S3-compatible service
+    // (Amazon S3, Cloudflare R2, Backblaze B2, Google Cloud Storage…), and
+    // /puzzleData/NAME redirects to the file at PQ_MEDIA_PUBLIC_URL. The
+    // bucket, region, access key ID and secret, and public URL are all
+    // required together.
+    PQ_MEDIA_S3_BUCKET: setting(z.string().optional()),
+    // The bucket's region, such as us-east-1; Cloudflare R2's is "auto".
+    PQ_MEDIA_S3_REGION: setting(z.string().optional()),
+    // The service's address, for any service but Amazon S3, such as
+    // https://ACCOUNT.r2.cloudflarestorage.com. Unset, it's Amazon S3.
+    PQ_MEDIA_S3_ENDPOINT: setting(z.url("must be a URL").optional()),
+    PQ_MEDIA_S3_ACCESS_KEY_ID: setting(z.string().optional()),
+    PQ_MEDIA_S3_SECRET_ACCESS_KEY: setting(z.string().optional()),
+    // A folder in the bucket to keep the files in, such as media; unset,
+    // they're at the bucket's top.
+    PQ_MEDIA_S3_PREFIX: setting(
+      z
+        .string()
+        .regex(
+          /^[^/]+(\/[^/]+)*$/,
+          "must be a folder name, such as media or site/media, without slashes at either end"
+        )
+        .optional()
+    ),
+    // The public address the bucket's files are read from, such as
+    // https://media.questoffscreen.com: a file's address is this, then its
+    // key in the bucket.
+    PQ_MEDIA_PUBLIC_URL: setting(
+      z
+        .url("must be a URL")
+        .regex(/^https?:\/\//, "must be an http or https URL")
+        .transform((url) => url.replace(/\/+$/, ""))
+        .optional()
+    ),
   })
   .superRefine((settings, context) => {
     if (settings.PQ_INFRASTRUCTURE_URL && !settings.PQ_BASE_URL) {
@@ -260,6 +296,26 @@ const configSchema = z
           code: "custom",
           path: [name],
           message: "is required when any PQ_APNS_ setting is set",
+        });
+      }
+    }
+    const media = [
+      "PQ_MEDIA_S3_BUCKET",
+      "PQ_MEDIA_S3_REGION",
+      "PQ_MEDIA_S3_ACCESS_KEY_ID",
+      "PQ_MEDIA_S3_SECRET_ACCESS_KEY",
+      "PQ_MEDIA_PUBLIC_URL",
+    ] as const;
+    const mediaOptional = [
+      "PQ_MEDIA_S3_ENDPOINT",
+      "PQ_MEDIA_S3_PREFIX",
+    ] as const;
+    if ([...media, ...mediaOptional].some((name) => settings[name])) {
+      for (const name of media.filter((name) => !settings[name])) {
+        context.addIssue({
+          code: "custom",
+          path: [name],
+          message: "is required when any PQ_MEDIA_ setting is set",
         });
       }
     }

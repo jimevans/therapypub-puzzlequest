@@ -35,13 +35,15 @@ function failingBody(text: string): Readable {
  * @param kind the kind of store, for the tests' names
  * @param makeStore makes an empty store for a test
  * @param removeStore removes a store a test made
+ * @param skip whether to skip them, as when a service they need isn't there
  */
 export function describeMediaStore(
   kind: string,
   makeStore: () => Promise<MediaStore>,
-  removeStore: (store: MediaStore) => Promise<void>
+  removeStore: (store: MediaStore) => Promise<void>,
+  skip = false
 ): void {
-  describe(`a ${kind} media store`, () => {
+  describe.skipIf(skip)(`a ${kind} media store`, () => {
     let store: MediaStore;
 
     beforeEach(async () => {

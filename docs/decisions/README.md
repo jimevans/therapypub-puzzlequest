@@ -31,6 +31,7 @@ ask.
 - [0024. Push notifications, sent by the API to phones registered with a session](0024-push-notifications.md)
 - [0025. The puzzle master's messages and challenges reach the apps too](0025-puzzle-master-challenges-in-the-apps.md)
 - [0026. Quest Offscreen, on a public domain and an infrastructure domain](0026-quest-offscreen.md)
+- [0027. Puzzle media in a store: the server's folder, or an S3-compatible bucket](0027-media-stores.md)
 
 To add one, copy the shape of an existing record (status, date, context,
 decision, consequences, alternatives), number it next, and add it here. A
