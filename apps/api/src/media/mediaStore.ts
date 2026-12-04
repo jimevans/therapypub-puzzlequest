@@ -11,6 +11,53 @@ import type { RequestHandler } from "express";
 /** The path on this site that media is served from. */
 export const MEDIA_ROUTE = "/puzzleData";
 
+/**
+ * The content type of each kind of media file, by its extension: the kinds
+ * puzzles can show, in the order the API lists them. SVG is deliberately
+ * absent: SVG images can contain scripts, which would run as part of this
+ * site.
+ */
+export const MEDIA_CONTENT_TYPES: Readonly<Record<string, string>> = {
+  // Images
+  avif: "image/avif",
+  bmp: "image/bmp",
+  gif: "image/gif",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  // Audio
+  aac: "audio/aac",
+  flac: "audio/flac",
+  m4a: "audio/mp4",
+  mp3: "audio/mpeg",
+  oga: "audio/ogg",
+  ogg: "audio/ogg",
+  opus: "audio/ogg",
+  wav: "audio/wav",
+  // Video
+  m4v: "video/x-m4v",
+  mov: "video/quicktime",
+  mp4: "video/mp4",
+  ogv: "video/ogg",
+  webm: "video/webm",
+};
+
+/**
+ * The content type a media file is served with.
+ * @param name the file's name
+ * @returns its content type, by its extension; application/octet-stream for
+ *  any other kind of file, as an old backup might hold
+ */
+export function contentTypeOf(name: string): string {
+  const extension = /\.([^./]+)$/.exec(name)?.[1]?.toLowerCase();
+  // Own keys only: "constructor" is no kind of media.
+  return extension !== undefined &&
+    Object.hasOwn(MEDIA_CONTENT_TYPES, extension)
+    ? MEDIA_CONTENT_TYPES[extension]!
+    : "application/octet-stream";
+}
+
 /** A file in a media store. */
 export interface MediaFile {
   /** Its name in the store, such as riddle.png or audio/clue.mp3. */

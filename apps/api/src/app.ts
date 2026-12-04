@@ -9,6 +9,7 @@ import { config, configSource } from "./config.js";
 import { createApp } from "./createApp.js";
 import { subscribeQuestEventHandlers } from "./events/subscribers.js";
 import { logger } from "./logger.js";
+import { mediaStore } from "./media/index.js";
 import { ensureDefaultOrganization } from "./models/organization.model.js";
 import { pushPlatforms } from "./services/push.service.js";
 import * as WebSocketService from "./services/websocket.service.js";
@@ -27,7 +28,12 @@ process.on("unhandledRejection", (err) => {
 });
 
 logger.info(
-  { configSource, commit: runningCommit(), pushNotifications: pushPlatforms() },
+  {
+    configSource,
+    commit: runningCommit(),
+    pushNotifications: pushPlatforms(),
+    media: mediaStore.location,
+  },
   "starting"
 );
 

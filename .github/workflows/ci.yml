@@ -45,7 +45,25 @@ jobs:
       # The API client's generated files must match the API's routes.
       - run: npm run generate:api
       - run: git diff --exit-code packages/api-client
+      # An S3-compatible server, SeaweedFS, for the tests of keeping media in
+      # a bucket, which are skipped without one. Pinned, and checked against
+      # the release's checksum.
+      - name: S3 test server
+        env:
+          SEAWEEDFS_VERSION: "4.56"
+          SEAWEEDFS_SHA256: a8e88eddf8d3d11bcc1ed9da13f005a62f30d2c960d0f33e1ad1c34642223a77
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/seaweedfs.tar.gz" \
+            "https://github.com/seaweedfs/seaweedfs/releases/download/$SEAWEEDFS_VERSION/linux_amd64.tar.gz"
+          echo "$SEAWEEDFS_SHA256  $RUNNER_TEMP/seaweedfs.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/seaweedfs.tar.gz" -C "$RUNNER_TEMP/bin" weed
+          PATH="$RUNNER_TEMP/bin:$PATH" apps/api/scripts/start-s3-test-server.sh
+          cat apps/api/.s3-test-server/env >> "$GITHUB_ENV"
       - run: npm run test:coverage
+      - name: S3 test server's log
+        if: failure()
+        run: tail -n 100 apps/api/.s3-test-server/server.log || true
 
   browser-tests:
     name: Browser tests

@@ -141,6 +141,9 @@ npm test
 The tests use [Vitest](https://vitest.dev). The integration tests run against
 an in-memory MongoDB from `mongodb-memory-server`, so they don't need a local
 database. The React app's tests use [Testing Library](https://testing-library.com/) with jsdom.
+The tests of keeping puzzle media in a bucket also need an S3-compatible
+server, and are skipped without one; see
+[Puzzle media in a bucket](#puzzle-media-in-a-bucket).
 
 ### Browser tests
 
@@ -212,7 +215,9 @@ files without a build.
 
 The static files stay in `apps/api/src/public/` and are not copied into
 `apps/api/dist/`. Uploaded puzzle media lives in `storage/puzzleData`, outside
-the code, and isn't committed. The application finds all of these through
+the code, and isn't committed, unless the `PQ_MEDIA_*` settings keep it in a
+bucket instead (see [Puzzle media in a bucket](#puzzle-media-in-a-bucket)).
+The application finds all of these through
 [apps/api/src/paths.ts](apps/api/src/paths.ts), so it works the same whether it
 runs from `src/` or `dist/`.
 
@@ -383,7 +388,8 @@ a refusal also logs Apple's or Google's reason, and for Apple, the environment.
 A backup holds what Git doesn't: the database and the uploaded media. The code
 is rebuilt from the commit a backup records. Each backup is a folder in
 `~/backups`, named by when it was made, holding every collection as
-compressed Extended JSON (exact IDs and dates), a copy of `storage/puzzleData`,
+compressed Extended JSON (exact IDs and dates), a copy of the uploaded media
+(from `storage/puzzleData`, or the bucket if media is kept in one),
 and a `manifest.json` of record counts and checksums. Sessions and emailed
 links are left out, so after a restore everyone signs in again. The newest 14
 backups are kept, and the newest of each of the last 8 weeks. The commands are
@@ -443,6 +449,52 @@ restore a downloaded copy into a local database and folder:
 npm run build --workspace=@questoffscreen/api
 PQ_MONGODB_URI=mongodb://localhost:27017/puzzlequest-drill node apps/api/dist/backup/cli.js restore ~/Downloads/NAME --media /tmp/puzzlequest-drill-media
 ```
+
+With media in a bucket (below), the backup and restore commands need the
+`PQ_MEDIA_*` settings too, or they back up, and restore into, the empty
+`storage/puzzleData` folder: add them to `.puzzlequest-backup.env`, and to a
+restore's command line. `--media FOLDER` always means a folder.
+
+### Puzzle media in a bucket
+
+Uploaded pictures, recordings and films can be kept in a bucket of any
+S3-compatible service (Amazon S3, Cloudflare R2, Backblaze B2, Google Cloud
+Storage and others) instead of `storage/puzzleData`. Puzzles still show
+them at `/puzzleData/NAME`, which then redirects to the bucket's public
+address. Why, and how, is in
+[decision 0027](docs/decisions/0027-media-stores.md).
+
+1. Make a bucket, and give it a public address: a custom domain (such as
+   media.questoffscreen.com) on the bucket, or a CDN in front of it. Anyone
+   must be able to read its files there, as anyone can read
+   `/puzzleData` today.
+2. Make an access key for the server that can read, write, list and delete
+   in that bucket only.
+3. Copy the files in `storage/puzzleData` into the bucket, with the same
+   names: download them in File Manager, then upload them in the service's
+   own console.
+4. On the **Setup Node.js App** page, set `PQ_MEDIA_S3_BUCKET`,
+   `PQ_MEDIA_S3_REGION`, `PQ_MEDIA_S3_ACCESS_KEY_ID`,
+   `PQ_MEDIA_S3_SECRET_ACCESS_KEY` and `PQ_MEDIA_PUBLIC_URL`; and, for any
+   service but Amazon S3, `PQ_MEDIA_S3_ENDPOINT`. `apps/api/.env.example`
+   says what each is. Then restart the app. Its `starting` log line shows
+   the bucket as `media`.
+5. Open an image puzzle to check its picture shows.
+
+To go back to the folder, copy the files back, clear the settings, and
+restart.
+
+The tests of keeping media in a bucket need an S3-compatible server. Locally,
+install SeaweedFS (`brew install seaweedfs`), then:
+
+```sh
+apps/api/scripts/start-s3-test-server.sh
+set -a; source apps/api/.s3-test-server/env; set +a
+npm test --workspace=@questoffscreen/api
+apps/api/scripts/stop-s3-test-server.sh
+```
+
+Without it, those tests are skipped. CI runs them on every push.
 
 ### The service worker
 

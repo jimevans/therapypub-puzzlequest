@@ -1,7 +1,11 @@
 import { PassThrough } from "node:stream";
 import type { Request, RequestHandler } from "express";
 import multer from "multer";
-import { type MediaStore, mediaStore } from "../media/index.js";
+import {
+  MEDIA_CONTENT_TYPES,
+  type MediaStore,
+  mediaStore,
+} from "../media/index.js";
 import { getErrorMessage, toError } from "../errors.js";
 import { Problems, type ProblemType } from "../api/problems.js";
 
@@ -13,34 +17,11 @@ export const MAXIMUM_ACTIVATION_IMAGE_BYTES = 20 * 1024 * 1024;
 
 /**
  * File extensions accepted for puzzle media. Each determines the content type
- * the file is served with. SVG is deliberately absent: SVG images can contain
- * scripts, which would run as part of this site.
+ * the file is served with (see MEDIA_CONTENT_TYPES).
  */
-export const PUZZLE_MEDIA_EXTENSIONS = new Set([
-  // Images
-  "avif",
-  "bmp",
-  "gif",
-  "jpeg",
-  "jpg",
-  "png",
-  "webp",
-  // Audio
-  "aac",
-  "flac",
-  "m4a",
-  "mp3",
-  "oga",
-  "ogg",
-  "opus",
-  "wav",
-  // Video
-  "m4v",
-  "mov",
-  "mp4",
-  "ogv",
-  "webm",
-]);
+export const PUZZLE_MEDIA_EXTENSIONS = new Set(
+  Object.keys(MEDIA_CONTENT_TYPES)
+);
 
 /**
  * An error rejecting an upload, reported to the client with its status code.

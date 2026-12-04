@@ -14,6 +14,17 @@ description at `/api/v1/openapi.json`.
   too large, or that stops part way, keeps the file the puzzle had; it was
   lost.
 
+### Running the site
+
+- Puzzle media can be kept in a bucket of an S3-compatible service, such as
+  Amazon S3, Cloudflare R2, Backblaze B2 or Google Cloud Storage, with the
+  new `PQ_MEDIA_*` settings. Puzzles still show it at `/puzzleData/…`, which
+  redirects to the bucket's public address. Without the settings, media stays
+  in `storage/puzzleData`, as before. The `starting` log line says where
+  media is kept.
+- Backups and restores copy the media of whichever is configured: the
+  folder or the bucket.
+
 ## 1.4.0 — 2026-12-01
 
 ### Everyone

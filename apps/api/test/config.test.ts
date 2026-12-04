@@ -363,4 +363,66 @@ describe("parseConfig", () => {
       );
     });
   });
+
+  describe("media store settings", () => {
+    const bucket = {
+      PQ_MEDIA_S3_BUCKET: "media",
+      PQ_MEDIA_S3_REGION: "auto",
+      PQ_MEDIA_S3_ACCESS_KEY_ID: "key",
+      PQ_MEDIA_S3_SECRET_ACCESS_KEY: "secret",
+      PQ_MEDIA_PUBLIC_URL: "https://media.example.com/",
+    };
+
+    it("keeps media in the server's folder when none are set", () => {
+      const config = parseConfig(required);
+
+      expect(config.PQ_MEDIA_S3_BUCKET).toBeUndefined();
+      expect(config.PQ_MEDIA_PUBLIC_URL).toBeUndefined();
+    });
+
+    it("reads a bucket's settings, without the public URL's last slash", () => {
+      const config = parseConfig({
+        ...required,
+        ...bucket,
+        PQ_MEDIA_S3_ENDPOINT: "https://account.r2.cloudflarestorage.com",
+        PQ_MEDIA_S3_PREFIX: "site/media",
+      });
+
+      expect(config).toMatchObject({
+        ...bucket,
+        PQ_MEDIA_PUBLIC_URL: "https://media.example.com",
+        PQ_MEDIA_S3_ENDPOINT: "https://account.r2.cloudflarestorage.com",
+        PQ_MEDIA_S3_PREFIX: "site/media",
+      });
+    });
+
+    it("needs all of a bucket's settings once any is set", () => {
+      const message = parseError({
+        ...required,
+        PQ_MEDIA_S3_PREFIX: "media",
+      });
+
+      for (const name of Object.keys(bucket)) {
+        expect(message).toContain(
+          `${name} is required when any PQ_MEDIA_ setting is set`
+        );
+      }
+    });
+
+    it("refuses a prefix with slashes at its ends, and a public URL that isn't the web's", () => {
+      const message = parseError({
+        ...required,
+        ...bucket,
+        PQ_MEDIA_S3_PREFIX: "/media/",
+        PQ_MEDIA_PUBLIC_URL: "ftp://media.example.com",
+      });
+
+      expect(message).toContain(
+        "PQ_MEDIA_S3_PREFIX must be a folder name, such as media or site/media, without slashes at either end"
+      );
+      expect(message).toContain(
+        "PQ_MEDIA_PUBLIC_URL must be an http or https URL"
+      );
+    });
+  });
 });
