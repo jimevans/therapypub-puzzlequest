@@ -13,14 +13,14 @@ const ADMIN_SECTIONS = new Set([
 
 /**
  * Says whether an address is one of the administrators' screens. The quest
- * editor's addresses share their start with a quest's page, which everyone
- * has.
+ * editor's and copy's addresses share their start with a quest's page, which
+ * everyone has.
  * @param path the address's path
  * @returns true if so
  */
 export function isAdminPath(path: string): boolean {
   return (
     ADMIN_SECTIONS.has(path.split("/")[1] ?? "") ||
-    /^\/quest\/(new|[^/]+\/edit)\/?$/.test(path)
+    /^\/quest\/(new|[^/]+\/(edit|copy))\/?$/.test(path)
   );
 }

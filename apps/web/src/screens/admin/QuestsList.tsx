@@ -89,6 +89,12 @@ export function QuestsList() {
                 <td>{entrantsOf(quest)}</td>
                 <td>{statusOf(quest)}</td>
                 <td className={styles.rowActions}>
+                  <LinkButton
+                    to={`/quest/${encodeURIComponent(quest.questName)}/copy`}
+                    aria-label={`Copy ${quest.displayName}`}
+                  >
+                    Copy
+                  </LinkButton>
                   <DeleteButton
                     name={quest.displayName}
                     onPress={() => flow.setAsking(quest)}

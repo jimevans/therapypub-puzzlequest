@@ -43,6 +43,7 @@ describe("the service worker", () => {
     "/puzzle/riddle/edit",
     "/quest/new",
     "/quest/trail/edit",
+    "/quest/trail/copy",
   ])("leaves %s to the server", (path) => {
     expect(handlingOf(page(path), ORIGIN)).toBe("network");
   });

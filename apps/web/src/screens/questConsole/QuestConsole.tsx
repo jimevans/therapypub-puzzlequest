@@ -726,6 +726,11 @@ function Console({ quest }: { quest: Quest }) {
             Edit
           </Link>
         </li>
+        <li>
+          <Link id="copy-quest" to={`/quest/${encodedName}/copy`}>
+            Copy for other players
+          </Link>
+        </li>
       </ul>
 
       <TextingSetting quest={quest} />

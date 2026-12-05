@@ -6,6 +6,7 @@ import PDFDocument from "pdfkit";
 import { z } from "zod";
 import { sendTextBody, toOutgoing } from "../../schemas/messaging.schemas.js";
 import {
+  copyQuestBody,
   createQuestBody,
   resetPuzzleBody,
   updateQuestBody,
@@ -411,6 +412,41 @@ export const questRoutes = [
       const created = await QuestService.createQuest(req.body);
       if (created.status === "error") {
         sendServiceProblem(res, created);
+        return;
+      }
+      res.location(resourcePath("quests", req.body.name));
+      await sendQuest(res, req.body.name, 201);
+    },
+  }),
+  defineRoute({
+    method: "post",
+    path: "/quests/{questName}/copies",
+    operationId: "copyQuest",
+    summary: "Copy a quest",
+    description:
+      "Makes a new quest with the same stops, in order, with their card words, the same visibility and texting setting, and the puzzle master's challenges, for other users and teams to play (at least one; a player may be in only one of them). Their entries start out not started. Nothing of the original's play is copied: no progress, messages, events, or share links. The stops keep the original's activation codes, so the same printed cards serve both, unless keepActivationCodes is false.",
+    tags: ["Quests"],
+    access: "admin",
+    request: { params: questParams, body: copyQuestBody },
+    responses: {
+      201: {
+        description: "Copied.",
+        body: questSchema,
+        headers: { Location: { description: "The copy." } },
+      },
+    },
+    problems: [
+      Problems.notFound,
+      Problems.alreadyExists,
+      Problems.invalidQuest,
+    ],
+    async handle(req, res) {
+      const copied = await QuestService.copyQuest(
+        req.params.questName,
+        req.body
+      );
+      if (copied.status === "error") {
+        sendServiceProblem(res, copied);
         return;
       }
       res.location(resourcePath("quests", req.body.name));

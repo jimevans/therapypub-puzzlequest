@@ -363,6 +363,132 @@ describe("managing a quest", () => {
   });
 });
 
+describe("copying a quest", () => {
+  const codesOf = (quest: {
+    entries: { puzzles: { activationCode: string }[] }[];
+  }) => quest.entries[0].puzzles.map((puzzle) => puzzle.activationCode);
+
+  it("makes an unstarted quest of the same stops, for its new entrants", async () => {
+    await as("admin", "patch", "/quests/quest").send({
+      visibility: "private",
+      textPlayersWithApp: true,
+      puzzles: [
+        { puzzleName: "first", cardWord: "SHOW" },
+        { puzzleName: "second" },
+        { puzzleName: "third" },
+      ],
+    });
+    await playSome();
+
+    const response = await as("admin", "post", "/quests/quest/copies").send({
+      questName: "copy",
+      displayName: "Copy",
+      entrants: [{ kind: "player", name: "other" }],
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.headers.location).toBe("/api/v1/quests/copy");
+    const copy = bodyOf(response);
+    expect(copy).toMatchObject({
+      questName: "copy",
+      displayName: "Copy",
+      visibility: "private",
+      textPlayersWithApp: true,
+      entries: [
+        {
+          entrant: { kind: "player", name: "other" },
+          status: "notStarted",
+          messages: [],
+          challenge: null,
+        },
+      ],
+    });
+    const [entry] = copy.entries;
+    expect(
+      entry.puzzles.map(
+        (puzzle: { puzzleName: string; cardWord: string | null }) => [
+          puzzle.puzzleName,
+          puzzle.cardWord,
+        ]
+      )
+    ).toEqual([
+      ["first", "SHOW"],
+      ["second", null],
+      ["third", null],
+    ]);
+    // The original's codes, by default, so its printed cards serve both.
+    expect(codesOf(copy)).toEqual(["code-1", "code-2", "code-3"]);
+    expect(
+      entry.puzzles.every(
+        (puzzle: { status: string }) => puzzle.status === "notReached"
+      )
+    ).toBe(true);
+    // The puzzle master's challenges, ready to send again.
+    expect(
+      bodyOf(await as("admin", "get", "/quests/copy/challenges")).challenges
+    ).toEqual([expect.objectContaining({ message: "Ring the bell" })]);
+    // Nothing of the original's play.
+    expect(
+      bodyOf(await as("admin", "get", "/quests/copy/events")).items
+    ).toEqual([]);
+    // The original is as it was.
+    const original = bodyOf(await as("admin", "get", "/quests/quest"));
+    expect(original.entries[0]).toMatchObject({
+      entrant: { name: "player" },
+      status: "inProgress",
+    });
+  });
+
+  it("gives each stop a new activation code when asked", async () => {
+    const copy = bodyOf(
+      await as("admin", "post", "/quests/quest/copies").send({
+        questName: "copy",
+        entrants: [{ kind: "player", name: "other" }],
+        keepActivationCodes: false,
+      })
+    );
+
+    const codes = codesOf(copy);
+    expect(codes).toHaveLength(3);
+    expect(new Set(codes).size).toBe(3);
+    expect(codes.some((code) => code.startsWith("code-"))).toBe(false);
+    // Left out, the display name is the original's.
+    expect(copy.displayName).toBe("Quest");
+  });
+
+  it("is a problem for a quest that doesn't exist", async () => {
+    const response = await as("admin", "post", "/quests/nothing/copies").send({
+      questName: "copy",
+      entrants: [{ kind: "player", name: "other" }],
+    });
+
+    expect(response.status).toBe(404);
+  });
+
+  it("refuses a name another quest has", async () => {
+    const response = await as("admin", "post", "/quests/quest/copies").send({
+      questName: "quest",
+      entrants: [{ kind: "player", name: "other" }],
+    });
+
+    expect(bodyOf(response).type).toBe("/problems/already-exists");
+  });
+
+  it("refuses entrants that don't exist", async () => {
+    const response = await as("admin", "post", "/quests/quest/copies").send({
+      questName: "copy",
+      entrants: [{ kind: "team", name: "nobody" }],
+    });
+
+    expect(response.status).toBe(422);
+    expect(bodyOf(response)).toMatchObject({
+      type: "/problems/invalid-quest",
+      detail: "No team with name nobody found",
+    });
+    expect(await QuestModel.exists({ name: "copy" })).toBeNull();
+  });
+});
+
 describe("a stop's card word", () => {
   const words = async () =>
     bodyOf(await as("admin", "get", "/quests/quest")).entries[0].puzzles.map(

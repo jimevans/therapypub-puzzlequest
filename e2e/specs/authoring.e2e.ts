@@ -21,6 +21,7 @@ describe("authoring", () => {
   const textPuzzle = `text-${suffix}`;
   const imagePuzzle = `image-${suffix}`;
   const questName = `quest-${suffix}`;
+  const copyName = `copy-${suffix}`;
   const teamName = unique("listed-team");
   const player = `author-player-${suffix}`;
   const imageFile = path.join(tmpdir(), `${imagePuzzle}.png`);
@@ -50,7 +51,9 @@ describe("authoring", () => {
     await expect($("#puzzles")).toExist();
   });
 
-  after(() => {
+  after(async () => {
+    // Gone already if the test that makes it failed.
+    await api("DELETE", `/quests/${copyName}`, admin).catch(() => {});
     rmSync(imageFile, { force: true });
     rmSync(uploadedFile, { force: true });
   });
@@ -339,6 +342,25 @@ describe("authoring", () => {
     await expect($("#activity")).toHaveText(
       expect.stringContaining("Quest reset")
     );
+  });
+
+  it("copies the quest for another player, keeping its codes", async () => {
+    await $("#copy-quest").click();
+    await $("#quest-name").setValue(copyName);
+    await $("#entrant-choice").selectByAttribute("value", `player:${player}`);
+    await $("#add-entrant").click();
+    await expectAccessible();
+    await $("#save-copy").click();
+
+    await expect($("#quest-status")).toHaveText("Not yet started");
+    await expect(browser).toHaveUrl(
+      expect.stringContaining(`/quest/${copyName}`)
+    );
+    const codes = async (name: string) =>
+      (await api("GET", `/quests/${name}`, admin)).entries[0].puzzles.map(
+        (p: { activationCode: string }) => p.activationCode
+      );
+    expect(await codes(copyName)).toEqual(await codes(questName));
   });
 
   it("sets up a team in the page", async () => {

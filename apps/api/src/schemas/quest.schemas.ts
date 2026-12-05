@@ -70,6 +70,23 @@ export const createQuestBody = z
   }));
 export type CreateQuestBody = z.output<typeof createQuestBody>;
 
+/** POST /api/v1/quests/{questName}/copies */
+export const copyQuestBody = z
+  .object({
+    questName: newName,
+    displayName: displayName.min(1, "Required").optional().meta({
+      description:
+        "The name players see. Left out, the copy has the original's.",
+    }),
+    entrants,
+    keepActivationCodes: z.boolean().default(true).meta({
+      description:
+        "Whether the copy's stops keep the original's activation codes, so the same printed QR cards serve both; false gives each stop a new code. Kept unless this says not.",
+    }),
+  })
+  .transform(({ questName, ...copy }) => ({ name: questName, ...copy }));
+export type CopyQuestBody = z.output<typeof copyQuestBody>;
+
 /**
  * PATCH /api/v1/quests/{questName}. Fields left out keep their stored values; leaving
  * out the puzzle list keeps the puzzles unchanged.
