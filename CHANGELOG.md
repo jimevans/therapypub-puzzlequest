@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.5.0 — 2026-12-05
+
 ### Administrators
 
 - A quest can be copied for other teams or players, from its console's
