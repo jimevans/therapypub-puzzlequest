@@ -1,6 +1,7 @@
 # 0026. Quest Offscreen, on a public domain and an infrastructure domain
 
-- **Status:** accepted
+- **Status:** accepted; its "two domains, one server" is **superseded by**
+  [0029](0029-one-address.md)
 - **Date:** 2026-12-01
 
 ## Context

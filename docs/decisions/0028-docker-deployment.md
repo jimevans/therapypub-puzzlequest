@@ -2,8 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-04
-- **Supersedes:** [0018](0018-deploy-by-building-on-the-host.md), once the
-  site has moved
+- **Supersedes:** [0018](0018-deploy-by-building-on-the-host.md)
 
 ## Context
 
