@@ -326,8 +326,9 @@ docker compose run --rm --no-deps -v "$PWD/backups:/backups" app node apps/api/d
    database, so two servers never write to the same one: restore a cPanel
    backup into a new Atlas database, and name that database in `app.env`'s
    `PQ_MONGODB_URI`. Set `PQ_BASE_URL` to the test site's address and leave
-   `PQ_INFRASTRUCTURE_URL` empty. Try the site, and run the browser tests
-   against it.
+   `PQ_INFRASTRUCTURE_URL` empty. Try the site by hand: sign in, open a
+   puzzle with media, upload a file, and play a puzzle through. (The browser
+   tests start a server of their own, so they can't be pointed at it.)
 2. **Copy the media**: download `storage/puzzleData` from cPanel's File
    Manager (compress it first), copy it to the server, and import it into the
    bucket, then check with `list`:
@@ -339,8 +340,11 @@ docker compose run --rm --no-deps -v "$PWD/backups:/backups" app node apps/api/d
 3. **Switch**: a few days before, lower the DNS records' TTL. Then set
    `app.env` to production (the production database, `PQ_BASE_URL`,
    `PQ_INFRASTRUCTURE_URL`) and `.env`'s `SITE_HOSTS` to
-   `play.questoffscreen.com, thepuzzlequest.com`, run `./update.sh`, and
-   change those names' **A records** to the server. Change nothing else: if
+   `play.questoffscreen.com, thepuzzlequest.com`, and its `MEDIA_HOST` to
+   the media's production name if it has one (with its own A record first),
+   run `./update.sh`, and change those names' **A records** to the server.
+   Changing `MEDIA_HOST` is safe at any time: the database keeps only
+   `/puzzleData/…` paths. Change nothing else: if
    cPanel hosts the domain's email, its MX records, and SendGrid's records,
    stay as they are. Twilio and the apps use thepuzzlequest.com, so they
    follow.
