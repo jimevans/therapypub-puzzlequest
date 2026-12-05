@@ -114,10 +114,12 @@ export default [
     "src/screens/questConsole/QuestConsole.tsx",
     "44 KB"
   ),
+  // 54 KB from 53 (2026-12-05): its entrant picker became a file of its own,
+  // shared with copying a quest, which costs about 210 bytes as a second file.
   onTopOfFirstLoad(
     "The quest editor",
     "src/screens/admin/quest/QuestEditor.tsx",
-    "53 KB"
+    "54 KB"
   ),
   onTopOfFirstLoad(
     "The puzzle editor",
