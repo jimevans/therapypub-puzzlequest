@@ -10,9 +10,23 @@ description at `/api/v1/openapi.json`.
 
 ### Administrators
 
+- A quest can be copied for other teams or players, from its console's
+  "Copy for other players" or the quests list's Copy. The copy has the same
+  stops in the same order, with their card words, the same privacy and
+  texting setting, and the puzzle master's challenges; its teams and players
+  start from the beginning, and nothing of the original's play comes with
+  it. Its stops keep the original's activation codes, so the same printed QR
+  cards serve both, unless the administrator unticks "Keep the activation
+  codes".
 - Uploading a replacement for a puzzle's picture, recording or film that's
   too large, or that stops part way, keeps the file the puzzle had; it was
   lost.
+
+### The API
+
+- API version 1.2.0: `POST /quests/{questName}/copies` copies a quest for
+  other entrants, unstarted, keeping its activation codes unless
+  `keepActivationCodes` is false.
 
 ### Running the site
 

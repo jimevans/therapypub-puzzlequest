@@ -172,6 +172,7 @@ const ROUTES: [string, string, Policy][] = [
   ["get", "/api/v1/quests/:questName", QUEST_VIEWER],
   ["patch", "/api/v1/quests/:questName", ADMIN],
   ["delete", "/api/v1/quests/:questName", ADMIN],
+  ["post", "/api/v1/quests/:questName/copies", ADMIN],
   ["post", "/api/v1/quests/:questName/start", ADMIN],
   ["post", "/api/v1/quests/:questName/reset", ADMIN],
   ["post", "/api/v1/quests/:questName/pause", ADMIN],
@@ -249,6 +250,7 @@ const ROUTES: [string, string, Policy][] = [
   ["get", "/quest/new", ADMIN],
   ["get", "/quest/:name", SIGNED_IN],
   ["get", "/quest/:name/edit", ADMIN],
+  ["get", "/quest/:name/copy", ADMIN],
   ["get", "/quest/:name/puzzle/:puzzleName", SIGNED_IN],
 ];
 

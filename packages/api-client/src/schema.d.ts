@@ -512,6 +512,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quests/{questName}/copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a quest
+         * @description Makes a new quest with the same stops, in order, with their card words, the same visibility and texting setting, and the puzzle master's challenges, for other users and teams to play (at least one; a player may be in only one of them). Their entries start out not started. Nothing of the original's play is copied: no progress, messages, events, or share links. The stops keep the original's activation codes, so the same printed cards serve both, unless keepActivationCodes is false.
+         */
+        post: operations["copyQuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quests/{questName}": {
         parameters: {
             query?: never;
@@ -4653,6 +4673,122 @@ export interface operations {
             };
             /** @description /problems/forbidden: Not allowed. /problems/cross-site-request: Request from another site. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/already-exists: Already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/body-too-large: Request too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/invalid-quest: Quest not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/unexpected: An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    copyQuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The quest's name. */
+                questName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    questName: string;
+                    /** @description The name players see. Left out, the copy has the original's. */
+                    displayName?: string;
+                    /** @description The users and teams playing the quest, in order; at least one. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */
+                    entrants: {
+                        kind: components["schemas"]["EntrantKind"];
+                        /** @description The user name or team name. */
+                        name: string;
+                    }[];
+                    /**
+                     * @description Whether the copy's stops keep the original's activation codes, so the same printed QR cards serve both; false gives each stop a new code. Kept unless this says not.
+                     * @default true
+                     */
+                    keepActivationCodes?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Copied. */
+            201: {
+                headers: {
+                    /** @description The copy. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quest"];
+                };
+            };
+            /** @description /problems/invalid-request: The request isn't valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/sign-in-required: Sign in to do this. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/forbidden: Not allowed. /problems/cross-site-request: Request from another site. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/not-found: Not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

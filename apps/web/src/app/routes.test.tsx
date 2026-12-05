@@ -35,6 +35,10 @@ vi.mock("../screens/admin/quest/QuestEditor", () => ({
   QuestEditor: () => <h1>Quest editor</h1>,
 }));
 
+vi.mock("../screens/admin/quest/CopyQuest", () => ({
+  CopyQuest: () => <h1>Copy quest</h1>,
+}));
+
 vi.mock("../screens/admin/puzzle/PuzzleEditor", () => ({
   PuzzleEditor: () => <h1>Puzzle editor</h1>,
 }));
@@ -150,6 +154,7 @@ describe("the routes", () => {
     ["/puzzle/riddle/edit", "Puzzle editor"],
     ["/quest/new", "Quest editor"],
     ["/quest/trail/edit", "Quest editor"],
+    ["/quest/trail/copy", "Copy quest"],
     ["/user/player", "Profile"],
     ["/user/player/edit", "Edit"],
     ["/user/password/reset?token=abc", "Reset"],

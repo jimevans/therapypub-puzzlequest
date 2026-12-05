@@ -67,4 +67,10 @@ export const adminScreens: RouteObject[] = [
         .QuestEditor,
     }),
   },
+  {
+    path: "/quest/:name/copy",
+    lazy: async () => ({
+      Component: (await import("../screens/admin/quest/CopyQuest")).CopyQuest,
+    }),
+  },
 ];

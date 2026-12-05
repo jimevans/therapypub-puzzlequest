@@ -149,6 +149,9 @@ describe("the quests list", () => {
     ).toHaveAttribute("href", "/quest/trail");
     expect(screen.getByText("The Reds")).toBeVisible();
     expect(screen.getByText("In progress")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Copy The Trail" })
+    ).toHaveAttribute("href", "/quest/trail/copy");
   });
 
   it("names a race's entrants, or counts them if there are many", async () => {

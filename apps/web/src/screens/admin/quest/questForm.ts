@@ -189,3 +189,41 @@ export async function saveQuest(
   );
   return name;
 }
+
+/** What copying a quest asks: the copy's names and who plays it. */
+export interface CopyFormValues {
+  questName: string;
+  displayName: string;
+  /** The teams and players playing the copy, in order; at least one. */
+  entrants: EntrantValues[];
+  /**
+   * Whether the copy's stops keep the original's activation codes, so the
+   * same printed QR cards serve both.
+   */
+  keepActivationCodes: boolean;
+}
+
+/**
+ * Copies a quest, for other teams or players.
+ * @param original the quest's name
+ * @param values what the copy form holds
+ * @returns the copy's name
+ */
+export async function copyQuest(
+  original: string,
+  values: CopyFormValues
+): Promise<string> {
+  const name = values.questName.trim();
+  dataOrThrow(
+    await api.POST("/quests/{questName}/copies", {
+      params: { path: { questName: original } },
+      body: {
+        questName: name,
+        displayName: values.displayName,
+        entrants: values.entrants.map(({ kind, name }) => ({ kind, name })),
+        keepActivationCodes: values.keepActivationCodes,
+      },
+    })
+  );
+  return name;
+}

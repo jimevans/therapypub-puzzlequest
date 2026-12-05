@@ -109,7 +109,7 @@ describe("a player", () => {
     expect(response.text).toBe(REACT_PAGE);
   });
 
-  it.each(["/quest/new", "/quest/trail/edit"])(
+  it.each(["/quest/new", "/quest/trail/edit", "/quest/trail/copy"])(
     "may not open the administrator's page %s",
     async (page) => {
       expect((await getPage(page, "player")).status).toBe(403);
@@ -140,6 +140,7 @@ const ADMIN_SCREENS = [
   "/puzzle/riddle/edit",
   "/quest/new",
   "/quest/trail/edit",
+  "/quest/trail/copy",
 ];
 
 describe("administrators' screens", () => {

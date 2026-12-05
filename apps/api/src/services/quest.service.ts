@@ -1630,14 +1630,9 @@ export async function createQuest(
   if ("status" in entrants) {
     return entrants;
   }
-  const questExists = (await QuestModel.find({ name: questName })).length !== 0;
-  if (questExists) {
-    return {
-      status: "error",
-      statusCode: 400,
-      reason: "already-exists",
-      message: `Quest with name ${questName} already exists`,
-    };
+  const taken = await nameTakenError(questName);
+  if (taken) {
+    return taken;
   }
   const stops: ReturnType<typeof createStop>[] = [];
   if (questDefinition.puzzles) {
@@ -1671,6 +1666,103 @@ export async function createQuest(
     await quest.save();
   } catch (err) {
     return unexpectedErrorResult("createQuest", err);
+  }
+  return { status: "success", statusCode: 200 };
+}
+
+/**
+ * Says whether a new quest's name is already some quest's.
+ * @param questName the new quest's name
+ * @returns an error result if it is; otherwise undefined
+ */
+async function nameTakenError(
+  questName: string
+): Promise<QuestErrorResult | undefined> {
+  if (!(await QuestModel.exists({ name: questName }))) {
+    return undefined;
+  }
+  return {
+    status: "error",
+    statusCode: 400,
+    reason: "already-exists",
+    message: `Quest with name ${questName} already exists`,
+  };
+}
+
+/** What a copy of a quest is to be: its names, and who plays it. */
+export interface QuestCopyDefinition {
+  /** The copy's unique name. */
+  name: string;
+  /** The name players see; the original's if left out. */
+  displayName?: string;
+  /** The users and teams playing the copy, by name; at least one. */
+  entrants: EntrantRef[];
+  /**
+   * True for the copy's stops to keep the original's activation codes, so
+   * its QR cards serve both; false to give each stop a new one.
+   */
+  keepActivationCodes: boolean;
+}
+
+/**
+ * Copies a quest for other users or teams to play: its stops in order, with
+ * their card words, its visibility and texting setting, and the puzzle
+ * master's prepared challenges. The copy's entries start out not started;
+ * nothing of the original's play is copied: no progress, messages, events
+ * or share links.
+ * @param questName the name of the quest to copy
+ * @param copy the copy's names and entrants, and whether it keeps the
+ *  original's activation codes
+ * @returns a response object containing a status and status code
+ */
+export async function copyQuest(
+  questName: string,
+  copy: QuestCopyDefinition
+): Promise<QuestResult<undefined>> {
+  const original = await QuestModel.findOne({ name: questName }).lean();
+  if (original === null) {
+    return {
+      status: "error",
+      statusCode: 404,
+      reason: "not-found",
+      message: `Quest with name ${questName} does not exist`,
+    };
+  }
+  const entrants = await findEntrants(copy.entrants);
+  if ("status" in entrants) {
+    return entrants;
+  }
+  const taken = await nameTakenError(copy.name);
+  if (taken) {
+    return taken;
+  }
+  const stops = original.puzzles.map(
+    ({ puzzleId, activationCode, cardWord }) => ({
+      ...createStop(puzzleId),
+      ...(copy.keepActivationCodes ? { activationCode } : {}),
+      ...(cardWord ? { cardWord } : {}),
+    })
+  );
+  const quest = new QuestModel({
+    name: copy.name,
+    displayName: copy.displayName || original.displayName,
+    visibility: original.visibility ?? "public",
+    textAppPlayers: original.textAppPlayers ?? false,
+    puzzles: stops,
+    entries: entrants.map((entrant) => newEntry(entrant, stops)),
+    challenges: original.challenges.map(
+      ({ message, answer, confirmation, createdAt }) => ({
+        message,
+        answer,
+        confirmation,
+        createdAt,
+      })
+    ),
+  });
+  try {
+    await quest.save();
+  } catch (err) {
+    return unexpectedErrorResult("copyQuest", err);
   }
   return { status: "success", statusCode: 200 };
 }
