@@ -8,6 +8,13 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Running the site
+
+- The site, the apps' server and Twilio's webhooks are all at
+  play.questoffscreen.com; thepuzzlequest.com is for email only (decision
+  0029). The README and the settings' examples say so.
+  `PQ_INFRASTRUCTURE_URL` still works, left empty.
+
 ## 1.5.0 — 2026-12-05
 
 ### Administrators

@@ -338,16 +338,17 @@ docker compose run --rm --no-deps -v "$PWD/backups:/backups" app node apps/api/d
    ```
 
 3. **Switch**: a few days before, lower the DNS records' TTL. Then set
-   `app.env` to production (the production database, `PQ_BASE_URL`,
-   `PQ_INFRASTRUCTURE_URL`) and `.env`'s `SITE_HOSTS` to
-   `play.questoffscreen.com, thepuzzlequest.com`, and its `MEDIA_HOST` to
-   the media's production name if it has one (with its own A record first),
-   run `./update.sh`, and change those names' **A records** to the server.
-   Changing `MEDIA_HOST` is safe at any time: the database keeps only
-   `/puzzleData/…` paths. Change nothing else: if
-   cPanel hosts the domain's email, its MX records, and SendGrid's records,
-   stay as they are. Twilio and the apps use thepuzzlequest.com, so they
-   follow.
+   `app.env` to production (the production database, and `PQ_BASE_URL`
+   `https://play.questoffscreen.com`, with `PQ_INFRASTRUCTURE_URL` empty)
+   and `.env`'s `SITE_HOSTS` to `play.questoffscreen.com`, and its
+   `MEDIA_HOST` to the media's production name if it has one (with its own A
+   record first), run `./update.sh`, and change play.questoffscreen.com's
+   **A record** to the server. Changing `MEDIA_HOST` is safe at any time:
+   the database keeps only `/puzzleData/…` paths. In the Twilio console, set
+   the webhooks to `https://play.questoffscreen.com/…`, keeping their paths.
+   Change nothing else: thepuzzlequest.com is for email only
+   ([decision 0029](docs/decisions/0029-one-address.md)), and its MX and
+   SendGrid records stay as they are.
 4. **Keep cPanel** running for a week or two, in case you switch back (the
    A records again). Then stop its app, remove its cron jobs, and remove its
    address from Atlas.
@@ -390,22 +391,18 @@ make npm skip the development dependencies; that's why the install needs
 that's expected, because bcrypt ships prebuilt binaries and the other scripts
 only matter for tests.
 
-### The site's two addresses
+### The site's address
 
-The same server answers on two addresses:
+Everything is at **play.questoffscreen.com** (`PQ_BASE_URL`): the website,
+the API the iPhone and Android apps call, and Twilio's webhooks, set in the
+Twilio console. Emailed links point there, and only its pages may send
+changes with a sign-in cookie. questoffscreen.com itself is the marketing and
+sales site, and thepuzzlequest.com is for email only
+([decision 0029](docs/decisions/0029-one-address.md)).
 
-- **play.questoffscreen.com**, the game's website (`PQ_BASE_URL`). Emailed
-  links point there, and only its pages may send changes with a sign-in
-  cookie. questoffscreen.com itself is the marketing and sales site.
-- **thepuzzlequest.com**, for infrastructure (`PQ_INFRASTRUCTURE_URL`): the
-  iPhone and Android apps call the API there, and Twilio's webhooks are set to
-  it in the Twilio console. A page opened there, from an old bookmark or a
-  printed QR code, is sent to the same page on play.questoffscreen.com.
-
-Both addresses must point at the application in cPanel, with an SSL
-certificate for each. Twilio's signatures are accepted for either address, so
-the webhooks may be moved from one to the other without a deployment. Why
-it's split this way is in
+The server can still answer on a second address, `PQ_INFRASTRUCTURE_URL`,
+which sends pages opened there to the site and accepts Twilio's signatures
+for either; production leaves it empty. Why it was added is in
 [decision 0026](docs/decisions/0026-quest-offscreen.md).
 
 ### The log

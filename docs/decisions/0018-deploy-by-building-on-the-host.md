@@ -1,6 +1,6 @@
 # 0018. Deploys build on the host
 
-- **Status:** accepted; to be **superseded by** [0028](0028-docker-deployment.md)
+- **Status:** **superseded by** [0028](0028-docker-deployment.md)
   once the site has moved to Docker
 - **Date:** 2026-11-05
 

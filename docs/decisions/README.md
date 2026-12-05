@@ -33,6 +33,7 @@ ask.
 - [0026. Quest Offscreen, on a public domain and an infrastructure domain](0026-quest-offscreen.md)
 - [0027. Puzzle media in a store: the server's folder, or an S3-compatible bucket](0027-media-stores.md)
 - [0028. The server runs in Docker on a VPS, from an image CI builds](0028-docker-deployment.md)
+- [0029. One address: thepuzzlequest.com is for email only](0029-one-address.md)
 
 To add one, copy the shape of an existing record (status, date, context,
 decision, consequences, alternatives), number it next, and add it here. A
