@@ -12,6 +12,17 @@ description at `/api/v1/openapi.json`.
 
 - The quest list's Copy and Delete buttons sit side by side, rather than
   Delete under Copy.
+- Every administrators' screen says at its foot which release of the server
+  is running, its commit, and the API's version.
+
+### The API
+
+- API version 1.3.0: `GET /server` tells administrators the server's release
+  (`version`), the commit it was built from, and the API's version.
+
+### Running the site
+
+- The server's `starting` log line includes its release, as `version`.
 
 ## 1.6.0 — 2026-12-06
 

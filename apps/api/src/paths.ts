@@ -32,5 +32,8 @@ export const deployedCommitFile = path.resolve(
   "../../DEPLOYED_COMMIT"
 );
 
+/** The server's package.json, whose version is the release running. */
+export const serverPackageFile = path.join(workspaceRoot, "package.json");
+
 /** The optional .env file with configuration settings, for development. */
 export const environmentFile = path.join(workspaceRoot, ".env");

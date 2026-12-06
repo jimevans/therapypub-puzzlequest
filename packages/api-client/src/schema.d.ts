@@ -1244,6 +1244,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Say which release of the server is running
+         * @description The server's release, the commit it was built from, and the API's version. Only for administrators.
+         */
+        get: operations["getServerInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1842,6 +1862,14 @@ export interface components {
             startTime: string | null;
             /** @description When the entry completed the stop; null until it has. */
             endTime: string | null;
+        };
+        ServerInfo: {
+            /** @description The server's release, such as "1.6.0", or "unknown". */
+            version: string;
+            /** @description The Git commit it was built from, in full, or "unknown". */
+            commit: string;
+            /** @description The version of this API's description, as in /openapi.json. */
+            apiVersion: string;
         };
         /** @description What revealing the puzzle's next hint would cost. */
         NextHint: {
@@ -7662,6 +7690,53 @@ export interface operations {
             };
             /** @description /problems/not-found: Not found. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/unexpected: An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getServerInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server's release. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerInfo"];
+                };
+            };
+            /** @description /problems/sign-in-required: Sign in to do this. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/forbidden: Not allowed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
