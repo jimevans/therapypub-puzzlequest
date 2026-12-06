@@ -69,21 +69,6 @@ describe("parseConfig", () => {
     );
   });
 
-  it("rejects an invalid infrastructure URL", () => {
-    expect(
-      parseError({ ...required, PQ_INFRASTRUCTURE_URL: "not a url" })
-    ).toContain("PQ_INFRASTRUCTURE_URL must be a URL");
-  });
-
-  it("requires the base URL with an infrastructure URL", () => {
-    expect(
-      parseError({
-        ...required,
-        PQ_INFRASTRUCTURE_URL: "https://infrastructure.example",
-      })
-    ).toContain("PQ_BASE_URL is required when PQ_INFRASTRUCTURE_URL is set");
-  });
-
   it.each([
     ["1", 1],
     ["2", 2],

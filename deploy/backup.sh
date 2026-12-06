@@ -1,10 +1,10 @@
 #!/bin/sh
 # Backs up the database and puzzle media into ./backups, with the app's own
 # backup command (apps/api/src/backup/cli.ts), keeping the newest 14 and one
-# a week for 8 weeks. It says nothing when it works, so a cron job only
-# reports failures:
+# a week for 8 weeks. It says nothing when it works, so its log holds only
+# failures. Run it daily from root's crontab:
 #
-#   0 4 * * * /opt/questoffscreen/deploy/backup.sh
+#   0 4 * * * /opt/questoffscreen/deploy/backup.sh >> /var/log/questoffscreen-backup.log 2>&1
 #
 # The database user can be one that only reads: put its connection string in
 # backup.env beside this file, as PQ_MONGODB_URI=…; without it, the app's own

@@ -1,6 +1,7 @@
 # 0029. One address: thepuzzlequest.com is for email only
 
-- **Status:** accepted
+- **Status:** accepted; keeping `PQ_INFRASTRUCTURE_URL` is **superseded by**
+  [0030](0030-after-cpanel.md)
 - **Date:** 2026-12-05
 - **Supersedes:** the "two domains, one server" part of
   [0026](0026-quest-offscreen.md)

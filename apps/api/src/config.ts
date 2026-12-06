@@ -150,9 +150,6 @@ const configSchema = z
         )
     ),
     PQ_BASE_URL: setting(z.url("must be a URL").optional()),
-    // Where the apps and Twilio's webhooks reach the server, when that isn't
-    // the website's own address.
-    PQ_INFRASTRUCTURE_URL: setting(z.url("must be a URL").optional()),
     PQ_TRUST_PROXY: setting(z.string().optional().transform(parseTrustProxy)),
     // The least severe entries the log keeps.
     PQ_LOG_LEVEL: setting(
@@ -266,13 +263,6 @@ const configSchema = z
     ),
   })
   .superRefine((settings, context) => {
-    if (settings.PQ_INFRASTRUCTURE_URL && !settings.PQ_BASE_URL) {
-      context.addIssue({
-        code: "custom",
-        path: ["PQ_BASE_URL"],
-        message: "is required when PQ_INFRASTRUCTURE_URL is set",
-      });
-    }
     if (settings.PQ_SMTP_HOST && !settings.PQ_EMAIL_FROM) {
       context.addIssue({
         code: "custom",
