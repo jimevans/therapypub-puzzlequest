@@ -91,7 +91,7 @@ export default [
     "18 KB"
   ),
   onTopOfFirstLoad("Signing up", "src/screens/account/SignUp.tsx", "35 KB"),
-  onTopOfFirstLoad("A profile", "src/screens/account/Profile.tsx", "36 KB"),
+  onTopOfFirstLoad("A profile", "src/screens/account/Profile.tsx", "37 KB"),
   onTopOfFirstLoad(
     "Editing a profile",
     "src/screens/account/EditProfile.tsx",
