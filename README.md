@@ -13,8 +13,9 @@ organized, and the rules the code keeps. Why it's built the way it is, is in
 - **Node.js 26.** Production runs Node 26 (the Dockerfile's image), so local
   development uses the same version. The version is pinned in `.nvmrc`.
 - **MongoDB 4.4 or later.** The MongoDB driver used by Mongoose 9 can't
-  connect to older servers. MongoDB Community 8.0 is used below. If you know
-  which version production runs, use the same major version.
+  connect to older servers. MongoDB Community 8.0 is used below. Production's
+  database is on MongoDB Atlas, which shows its cluster's version: use the
+  same major version.
 
 ## Local setup (macOS)
 
@@ -56,8 +57,9 @@ The ping should return `{ ok: 1 }`.
 npm ci
 ```
 
-`bcrypt` compiles a native module during install. If you change Node versions,
-delete `node_modules` and run `npm ci` again.
+`bcrypt` is a native module, but ships prebuilt for macOS, Linux and
+Windows, built against Node's stable interface (Node-API), so it works on
+any Node version without compiling.
 
 ### 4. Configure
 
@@ -138,8 +140,7 @@ The tests use [Vitest](https://vitest.dev). The integration tests run against
 an in-memory MongoDB from `mongodb-memory-server`, so they don't need a local
 database. The React app's tests use [Testing Library](https://testing-library.com/) with jsdom.
 The tests of keeping puzzle media in a bucket also need an S3-compatible
-server, and are skipped without one; see
-[Puzzle media in a bucket](#puzzle-media-in-a-bucket).
+server, and are skipped without one; see [Puzzle media](#puzzle-media).
 
 ### Browser tests
 
@@ -165,7 +166,7 @@ This is an [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces) mon
 - The API's reference is at `/api/v1/docs` (Swagger UI, from the description at `/api/v1/openapi.json`), on any running copy of the site.
 - `packages/api-client`: a typed client of the API, and `followQuest`, which follows a quest's live updates and reconnects by itself, generated from the API's OpenAPI description. After changing a route, run `npm run generate:api` and commit the result; CI fails if the generated files don't match the routes. The generator asks for TypeScript 5, but runs correctly on the project's TypeScript 6, which an `overrides` entry in the root `package.json` allows.
 - `e2e`: the browser tests, which exercise the whole product.
-- `storage`: uploaded puzzle media, not committed.
+- `storage`: uploaded puzzle media in development, when it isn't kept in a bucket; not committed.
 
 ## Linting and formatting
 
@@ -210,9 +211,10 @@ source with [tsx](https://tsx.is), which handles the mix of `.ts` and `.js`
 files without a build.
 
 The static files stay in `apps/api/src/public/` and are not copied into
-`apps/api/dist/`. Uploaded puzzle media lives in `storage/puzzleData`, outside
-the code, and isn't committed, unless the `PQ_MEDIA_*` settings keep it in a
-bucket instead (see [Puzzle media in a bucket](#puzzle-media-in-a-bucket)).
+`apps/api/dist/`. Uploaded puzzle media is kept in a bucket when the
+`PQ_MEDIA_S3_*` settings are set, as in production, and otherwise in
+`storage/puzzleData`, outside the code and not committed (see
+[Puzzle media](#puzzle-media)).
 The application finds all of these through
 [apps/api/src/paths.ts](apps/api/src/paths.ts), so it works the same whether it
 runs from `src/` or `dist/`.
@@ -518,6 +520,10 @@ every pull request and on every push to `main`:
   version in `.nvmrc`, then runs `npm run lint`, `npm run typecheck`,
   `npm run build`, the web app's size budget, `npm run format:check`, and the tests, and checks that the API client's generated files match the routes; a separate job runs the browser tests. The strict engine check fails the build if any dependency no
   longer supports that Node version.
+- **API compatibility:** on pull requests, compares the API's description
+  (`packages/api-client/openapi.json`) with the base branch's, using
+  [oasdiff](https://github.com/oasdiff/oasdiff), and fails on a breaking
+  change to version 1 of the API, which the apps rely on.
 - **Dependency audit:** fails on any advisory of moderate severity or higher
   in the production dependencies (`npm audit --omit=dev`). Advisories that
   affect only development tools, such as linters and test runners, are
