@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.6.0 — 2026-12-06
+
 ### Running the site
 
 - The site, the apps' server and Twilio's webhooks are all at
