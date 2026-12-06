@@ -235,6 +235,13 @@ describe("authoring", () => {
     await expect($(`[data-quest-name="${questName}"]`)).toHaveText(
       expect.stringContaining("Author's Player")
     );
+    // Copy is a link styled as a button; it sits beside Delete, not above.
+    const copy = await $('[aria-label="Copy An Authored Quest"]').getLocation();
+    const remove = await $(
+      '[aria-label="Delete An Authored Quest"]'
+    ).getLocation();
+    expect(Math.abs(copy.y - remove.y)).toBeLessThan(4);
+    expect(copy.x).toBeLessThan(remove.x);
     await expectAccessible();
   });
 
