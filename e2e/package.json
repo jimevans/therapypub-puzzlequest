@@ -10,7 +10,7 @@
   },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
-    "@types/node": "^24.19.4",
+    "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
     "@wdio/cli": "10.2.0",
     "@wdio/globals": "10.2.0",

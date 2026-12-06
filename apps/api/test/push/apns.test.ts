@@ -5,6 +5,7 @@ import {
   createServer,
   type Http2Server,
   type IncomingHttpHeaders,
+  type ServerHttp2Stream,
 } from "node:http2";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -49,7 +50,9 @@ beforeEach(async () => {
   answer = { status: 200 };
   clock = Date.UTC(2026, 10, 12, 12);
   server = createServer();
-  server.on("stream", (stream, headers) => {
+  // Node 26's types give the server's "stream" event a plain Http2Stream,
+  // though a server's streams can respond.
+  server.on("stream", (stream: ServerHttp2Stream, headers) => {
     let body = "";
     stream.setEncoding("utf8");
     stream.on("data", (chunk: string) => (body += chunk));

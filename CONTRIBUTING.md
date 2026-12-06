@@ -8,7 +8,7 @@ detail. The reasoning behind the larger choices is in
 
 ## Getting started
 
-1. Follow the README's **Local setup**: Node 24, a local MongoDB, `npm ci`, and
+1. Follow the README's **Local setup**: Node 26, a local MongoDB, `npm ci`, and
    an `apps/api/.env` copied from `.env.example`.
 2. Fill your database with sample data, and sign in as `admin` with the
    password `questoffscreen sample`:
