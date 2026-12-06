@@ -16,4 +16,5 @@ e2e
 !e2e/package.json
 docs
 DEPLOYED_COMMIT
+DEPLOYED_RELEASE
 *.log

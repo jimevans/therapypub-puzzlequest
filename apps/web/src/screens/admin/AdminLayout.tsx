@@ -42,7 +42,9 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 /**
  * The foot of administrators' screens: which release of the server is
  * running, from the server itself, so it's right just after a deploy even
- * if the browser kept an older copy of these pages. Nothing if it won't say.
+ * if the browser kept an older copy of these pages. A later commit, as from
+ * main, has the last release's version, so it says it's after that one.
+ * Nothing if the server won't say.
  */
 function ServerVersion() {
   const server = useQuery(serverInfoQuery);
@@ -52,8 +54,10 @@ function ServerVersion() {
   }
   return (
     <footer className={styles.serverVersion}>
-      Quest Offscreen server {info.version} ({info.commit.slice(0, 7)}), API{" "}
-      {info.apiVersion}
+      {info.release
+        ? `Quest Offscreen server ${info.version}`
+        : `Quest Offscreen server: unreleased, after ${info.version}`}{" "}
+      ({info.commit.slice(0, 7)}), API {info.apiVersion}
     </footer>
   );
 }

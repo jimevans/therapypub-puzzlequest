@@ -13,16 +13,20 @@ description at `/api/v1/openapi.json`.
 - The quest list's Copy and Delete buttons sit side by side, rather than
   Delete under Copy.
 - Every administrators' screen says at its foot which release of the server
-  is running, its commit, and the API's version.
+  is running, its commit, and the API's version. A server built from a later
+  commit, such as `main`, says it's unreleased, after the last release.
 
 ### The API
 
-- API version 1.3.0: `GET /server` tells administrators the server's release
-  (`version`), the commit it was built from, and the API's version.
+- API version 1.3.0: `GET /server` tells administrators the server's version,
+  whether it's that release or a later commit (`release`), the commit it was
+  built from, and the API's version.
 
 ### Running the site
 
-- The server's `starting` log line includes its release, as `version`.
+- The server's `starting` log line includes its version, and whether it's a
+  release (`release`): images built from a `vX.Y.Z` tag are, and those from
+  `main` aren't.
 
 ## 1.6.0 — 2026-12-06
 

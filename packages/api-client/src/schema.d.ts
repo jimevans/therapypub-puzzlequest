@@ -1253,7 +1253,7 @@ export interface paths {
         };
         /**
          * Say which release of the server is running
-         * @description The server's release, the commit it was built from, and the API's version. Only for administrators.
+         * @description The server's version, whether it's that release or a later commit, the commit it was built from, and the API's version. Only for administrators.
          */
         get: operations["getServerInfo"];
         put?: never;
@@ -1864,8 +1864,10 @@ export interface components {
             endTime: string | null;
         };
         ServerInfo: {
-            /** @description The server's release, such as "1.6.0", or "unknown". */
+            /** @description The server's version, such as "1.6.0", or "unknown". Between releases, as from main, it's the last release's: see release. */
             version: string;
+            /** @description True if the server is that release, built from its tag; false if it's a later commit, or a development copy. */
+            release: boolean;
             /** @description The Git commit it was built from, in full, or "unknown". */
             commit: string;
             /** @description The version of this API's description, as in /openapi.json. */

@@ -50,9 +50,12 @@ COPY --from=build /app/apps/api/src/public apps/api/src/public
 COPY --from=build /app/apps/web/dist apps/web/dist
 
 # The commit the image was built from, which the server logs and backups
-# record.
+# record, and whether it's a release (built from a vX.Y.Z tag) or only
+# after one, as from main.
 ARG COMMIT=unknown
+ARG RELEASE=false
 RUN echo "$COMMIT" > DEPLOYED_COMMIT \
+  && echo "$RELEASE" > DEPLOYED_RELEASE \
   && mkdir -p storage \
   && chown node:node storage
 LABEL org.opencontainers.image.source="https://github.com/jimevans/therapypub-puzzlequest" \

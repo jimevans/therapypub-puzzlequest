@@ -110,6 +110,7 @@ dist
 
 storage/
 /DEPLOYED_COMMIT
+/DEPLOYED_RELEASE
 
 # Apple push notification signing keys, which never belong in the repository.
 *.p8
