@@ -38,12 +38,18 @@ jobs:
           context: .
           load: true
           tags: questoffscreen:check
-          build-args: COMMIT=${{ github.sha }}
+          # A release is built from a vX.Y.Z tag; anything else is only
+          # after the version in package.json.
+          build-args: |
+            COMMIT=${{ github.sha }}
+            RELEASE=${{ startsWith(github.ref, 'refs/tags/v') }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # The image starts, reaches a database and serves the site: healthy
       # by its own health check, with the web app and the API's description.
       - name: Start it
+        env:
+          RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
         run: |
           docker network create check
           docker run -d --name mongo --network check mongo:8.0.38
@@ -61,6 +67,7 @@ jobs:
           curl -sSf -o /dev/null http://localhost:3000/
           curl -sSf -o /dev/null http://localhost:3000/api/v1/openapi.json
           docker logs app 2>&1 | grep -q "\"commit\":\"$GITHUB_SHA\""
+          docker logs app 2>&1 | grep -q "\"release\":$RELEASE"
       - name: Tags
         id: tags
         if: github.event_name == 'push'
@@ -87,5 +94,9 @@ jobs:
           push: true
           tags: ${{ steps.tags.outputs.tags }}
           labels: ${{ steps.tags.outputs.labels }}
-          build-args: COMMIT=${{ github.sha }}
+          # A release is built from a vX.Y.Z tag; anything else is only
+          # after the version in package.json.
+          build-args: |
+            COMMIT=${{ github.sha }}
+            RELEASE=${{ startsWith(github.ref, 'refs/tags/v') }}
           cache-from: type=gha

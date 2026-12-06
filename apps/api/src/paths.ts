@@ -32,6 +32,15 @@ export const deployedCommitFile = path.resolve(
   "../../DEPLOYED_COMMIT"
 );
 
+/**
+ * Whether the deployment is a release, "true" or "false", which the
+ * Dockerfile writes beside the commit. Without it, it isn't.
+ */
+export const deployedReleaseFile = path.resolve(
+  workspaceRoot,
+  "../../DEPLOYED_RELEASE"
+);
+
 /** The server's package.json, whose version is the release running. */
 export const serverPackageFile = path.join(workspaceRoot, "package.json");
 

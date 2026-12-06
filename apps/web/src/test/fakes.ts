@@ -112,6 +112,7 @@ export function withOneEntry<
 /** The running server's release, as GET /server tells administrators. */
 export const SERVER_INFO = {
   version: "1.6.0",
+  release: true,
   commit: "0123456789abcdef0123456789abcdef01234567",
   apiVersion: "1.3.0",
 };

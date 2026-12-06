@@ -156,6 +156,19 @@ describe("the admin layout", () => {
     );
   });
 
+  it("says a server between releases is after the last", async () => {
+    vi.spyOn(api, "GET").mockImplementation((async (path: string) =>
+      path === "/server"
+        ? ok({ ...SERVER_INFO, release: false })
+        : ok({ user: BOSS })) as never);
+    show(<AdminLayout />);
+
+    const footer = await screen.findByRole("contentinfo");
+    expect(footer).toHaveTextContent(
+      "Quest Offscreen server: unreleased, after 1.6.0 (0123456), API 1.3.0"
+    );
+  });
+
   it("leaves the foot empty if the server won't say", async () => {
     vi.spyOn(api, "GET").mockImplementation((async (path: string) =>
       path === "/server" ? refusal("forbidden") : ok({ user: BOSS })) as never);

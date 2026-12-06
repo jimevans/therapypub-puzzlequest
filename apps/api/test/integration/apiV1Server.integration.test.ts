@@ -70,8 +70,10 @@ it("tells an administrator the server's release, commit and API version", async 
     .set("Authorization", `Bearer ${sessions.boss}`);
 
   expect(response.status).toBe(200);
+  // A checkout isn't a release: no build wrote that it is.
   expect(response.body).toEqual({
     version: PACKAGE_VERSION,
+    release: false,
     commit: runningCommit(),
     apiVersion: API_VERSION,
   });
