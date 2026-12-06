@@ -61,6 +61,14 @@
   white-space: nowrap;
 }
 
+/* Side by side, whatever they are: a link styled as a button is otherwise a
+   block of its own, which pushes the next action onto a line below. Within
+   the table, so it outranks the link's own style. */
+.table .rowActions > * {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
 .rowActions > * + * {
   margin-left: var(--space-2);
 }
