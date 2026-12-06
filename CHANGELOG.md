@@ -13,7 +13,12 @@ description at `/api/v1/openapi.json`.
 - The site, the apps' server and Twilio's webhooks are all at
   play.questoffscreen.com; thepuzzlequest.com is for email only (decision
   0029). The README and the settings' examples say so.
-  `PQ_INFRASTRUCTURE_URL` still works, left empty.
+- The site runs only on the Docker server. The cPanel deployment files and
+  `PQ_INFRASTRUCTURE_URL` are gone (decision 0030): a server's leftover
+  `PQ_INFRASTRUCTURE_URL` setting is ignored.
+- The server runs on Node.js 26, the current long-term support version,
+  instead of 24. Nothing changes on the server beyond `./update.sh` with the
+  new version. Developers need Node 26 (`fnm install` reads `.nvmrc`).
 
 ## 1.5.0 — 2026-12-05
 

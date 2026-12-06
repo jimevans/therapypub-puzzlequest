@@ -9,7 +9,7 @@
 
 # The Node version production runs (.nvmrc), exactly, so a rebuild of the
 # same commit makes the same image.
-ARG NODE_IMAGE=node:24.23.0-trixie-slim
+ARG NODE_IMAGE=node:26.14.0-trixie-slim
 
 # --- Build: every package the build needs, then the server and the web app.
 FROM ${NODE_IMAGE} AS build

@@ -10,18 +10,15 @@ organized, and the rules the code keeps. Why it's built the way it is, is in
 
 ## Requirements
 
-- **Node.js 24.** Production runs Node 24, so local development uses the
-  same version. The version is pinned in `.nvmrc`.
+- **Node.js 26.** Production runs Node 26 (the Dockerfile's image), so local
+  development uses the same version. The version is pinned in `.nvmrc`.
 - **MongoDB 4.4 or later.** The MongoDB driver used by Mongoose 9 can't
   connect to older servers. MongoDB Community 8.0 is used below. If you know
   which version production runs, use the same major version.
 
-> The `jsonwebtoken` dependency does not load on Node 25 or later. If the app
-> fails at startup with a `SlowBuffer` error, check `node -v`.
-
 ## Local setup (macOS)
 
-### 1. Install Node 24
+### 1. Install Node 26
 
 Any version manager that reads `.nvmrc` works. With
 [fnm](https://github.com/Schniz/fnm):
@@ -36,10 +33,10 @@ Then, from the project directory:
 
 ```bash
 fnm install    # reads .nvmrc
-node -v        # v24.x
+node -v        # v26.x
 ```
 
-With `--use-on-cd`, fnm switches to Node 24 whenever you `cd` into the
+With `--use-on-cd`, fnm switches to Node 26 whenever you `cd` into the
 project.
 
 ### 2. Install and start MongoDB
@@ -129,7 +126,7 @@ node apps/api/dist/admin/cli.js promote YOUR_USER_NAME
 
 The launch configuration uses whichever `node` is on your `PATH`. Start VS
 Code from a terminal in the project directory (`code .`) so that it uses
-Node 24.
+Node 26.
 
 ## Tests
 
@@ -158,8 +155,8 @@ Chrome and Firefox run every spec with the service worker. In Firefox, `browser.
 
 This is an [npm workspaces](https://docs.npmjs.com/cli/using-npm/workspaces) monorepo with one lockfile. Run `npm ci` and the `npm run` commands from the repository's root.
 
-- `apps/api`: the server, with the v1 API and the server-rendered pages, and its tests.
-- `apps/web`: the React website, which is replacing the server-rendered pages one screen at a time. It uses only the public API. The server serves its built files, and lists its pages in [apps/api/src/routes/web.ts](apps/api/src/routes/web.ts).
+- `apps/api`: the server, with the v1 API, the static policy pages, and its tests. It serves the React website for every page.
+- `apps/web`: the React website. It uses only the public API. The server serves its built files, and lists its pages in [apps/api/src/routes/web.ts](apps/api/src/routes/web.ts).
   - `src/app`: the router and what wraps every page. Adding a page means adding it here and to the server's list.
   - `src/ui`: the shared components, built on [React Aria Components](https://react-spectrum.adobe.com/react-aria/) for accessibility.
   - `src/screens`: the screens, by area.
