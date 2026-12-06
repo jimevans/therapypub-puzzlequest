@@ -4,8 +4,7 @@
 # compose.yaml).
 
 # The website, the API and the apps' server: every request to the app,
-# websockets included. The app itself sends page visits on the
-# infrastructure address to the website's (PQ_INFRASTRUCTURE_URL).
+# websockets included.
 {$SITE_HOSTS} {
 	reverse_proxy app:3000
 }

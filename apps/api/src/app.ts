@@ -1,8 +1,8 @@
 // Application startup: connects to MongoDB, then serves HTTP and websocket
-// traffic, until the host asks it to stop. In production, the hosting
-// environment starts it through loader.cjs, which loads the compiled
-// dist/app.js; during development, `npm run dev` runs this file directly. The
-// application itself is defined in createApp.ts.
+// traffic, until the host asks it to stop. In production, the container runs
+// the compiled dist/app.js (see the Dockerfile); during development,
+// `npm run dev` runs this file directly. The application itself is defined in
+// createApp.ts.
 import * as http from "http";
 import mongoose from "mongoose";
 import { config, configSource } from "./config.js";

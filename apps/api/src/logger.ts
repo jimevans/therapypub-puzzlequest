@@ -1,6 +1,5 @@
 // The server's log: one JSON object per line on standard error, which the
-// host keeps (on cPanel, Passenger appends it to stderr.log in the
-// application's folder, which scripts/rotate-log.sh keeps in bounds). In
+// host keeps (in production, Docker keeps each container's log). In
 // development, `npm run dev` pipes it through pino-pretty to read it.
 //
 // Code handling a request logs through log(), which adds the request's ID,
@@ -25,7 +24,7 @@ const PRIVATE_FIELDS = [
 
 /**
  * Where log lines go: standard error, unless a test has redirected them.
- * Written synchronously, with no worker threads, which this host limits.
+ * Written synchronously, with no worker threads.
  */
 let sink: { write(line: string): void } = process.stderr;
 const destination: DestinationStream = {

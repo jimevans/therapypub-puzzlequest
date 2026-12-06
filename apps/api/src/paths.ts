@@ -24,8 +24,8 @@ export const storageDirectory = path.resolve(workspaceRoot, "../../storage");
 export const puzzleDataDirectory = path.join(storageDirectory, "puzzleData");
 
 /**
- * The Git commit deployed, which the deployment writes (see .cpanel.yml),
- * since a deployment copies files without Git's.
+ * The Git commit deployed, which the Dockerfile writes, since an image has
+ * no Git files.
  */
 export const deployedCommitFile = path.resolve(
   workspaceRoot,

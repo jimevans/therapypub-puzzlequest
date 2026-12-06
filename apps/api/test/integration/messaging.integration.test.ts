@@ -92,7 +92,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   config.PQ_TWILIO_AUTH_TOKEN = undefined;
   config.PQ_BASE_URL = undefined;
-  config.PQ_INFRASTRUCTURE_URL = undefined;
 });
 
 function user(
@@ -261,53 +260,6 @@ describe("Twilio webhook signatures", () => {
       expect(response.status).toBe(403);
     }
   );
-
-  describe("with an infrastructure address", () => {
-    const INFRASTRUCTURE_URL = "https://infrastructure.example";
-
-    beforeEach(() => {
-      config.PQ_INFRASTRUCTURE_URL = INFRASTRUCTURE_URL;
-    });
-
-    it.each(webhooks)(
-      "%s accepts a request signed for the infrastructure address",
-      async (path, fields) => {
-        const signature = Twilio.getExpectedTwilioSignature(
-          AUTH_TOKEN,
-          `${INFRASTRUCTURE_URL}${path}`,
-          fields
-        );
-
-        const response = await sendWebhook(path, fields, signature);
-
-        expect(response.status).toBe(200);
-      }
-    );
-
-    it.each(webhooks)(
-      "%s still accepts a request signed for the website's address",
-      async (path, fields) => {
-        const response = await sendWebhook(path, fields);
-
-        expect(response.status).toBe(200);
-      }
-    );
-
-    it.each(webhooks)(
-      "%s rejects a request signed for another address",
-      async (path, fields) => {
-        const signature = Twilio.getExpectedTwilioSignature(
-          AUTH_TOKEN,
-          `https://evil.example${path}`,
-          fields
-        );
-
-        const response = await sendWebhook(path, fields, signature);
-
-        expect(response.status).toBe(403);
-      }
-    );
-  });
 
   it.each(webhooks)(
     "%s rejects every request when the auth token is not configured",

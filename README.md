@@ -75,9 +75,8 @@ The example values work for local development:
   to the console instead of being sent.
 - The Twilio settings can stay empty unless you are testing calls or texts.
   Incoming calls and texts are accepted only with a valid Twilio signature,
-  which needs `PQ_TWILIO_AUTH_TOKEN`, and a `PQ_BASE_URL` (or
-  `PQ_INFRASTRUCTURE_URL`) that matches the webhook URLs set in the Twilio
-  console.
+  which needs `PQ_TWILIO_AUTH_TOKEN`, and a `PQ_BASE_URL` that matches the
+  webhook URLs set in the Twilio console.
 - The push notification settings (`PQ_APNS_*` for iPhones,
   `PQ_FCM_SERVICE_ACCOUNT_FILE` for Android phones) can stay empty. Without them,
   apps can still register their phones, and nothing is sent.
@@ -225,27 +224,25 @@ The tests are type-checked with the code. The browser script in
 `apps/api/src/public/script` isn't; ESLint checks it with the browser's
 globals.
 
-## Deployment with Docker
+## Deployment
 
-The site is moving from cPanel to its own server (a VPS) running Docker:
-Caddy in front for HTTPS, the app from an image CI builds, and SeaweedFS
-holding puzzle media as an S3-compatible bucket. MongoDB stays on Atlas. Why,
-and the alternatives, are in
-[decision 0028](docs/decisions/0028-docker-deployment.md). The files are in
+The site runs on its own server (a VPS) with Docker: Caddy in front for
+HTTPS, the app from an image CI builds, and SeaweedFS holding puzzle media as
+an S3-compatible bucket. MongoDB is on Atlas. Why, and the alternatives, are
+in [decision 0028](docs/decisions/0028-docker-deployment.md). The files are in
 [deploy/](deploy): [compose.yaml](deploy/compose.yaml),
-[Caddyfile](deploy/Caddyfile), and three scripts. Until the move is done,
-the cPanel deployment below is the live one.
+[Caddyfile](deploy/Caddyfile), and three scripts. The commands below run on
+the server, in `/opt/questoffscreen/deploy`, as root (or with `sudo`).
 
 The "Image" workflow publishes the image to
 `ghcr.io/jimevans/therapypub-puzzlequest`: tagged `main` from the main
-branch, and `X.Y.Z` (and `X.Y`) from each release tag `vX.Y.Z`. After its
-first publish, make the package public (on GitHub, **Packages**, the
-package's **Package settings**, **Change visibility**), so the server can
-pull it without signing in.
+branch, and `X.Y.Z` (and `X.Y`) from each release tag `vX.Y.Z`. The package
+must be public (on GitHub, **Packages**, the package's **Package settings**,
+**Change visibility**), so the server can pull it without signing in.
 
-### Setting up the server
+### Setting up a server
 
-Once, as root (or with `sudo`) on the server:
+Once, on a new server:
 
 1. Check Docker and its Compose plugin are there (`docker compose version`),
    and that nothing else is using ports 80 and 443
@@ -267,13 +264,20 @@ Once, as root (or with `sudo`) on the server:
 3. Fill in `.env`: `SITE_HOSTS`, the host names the site answers, and
    `MEDIA_HOST`, the one media is read from. Each needs a DNS A record
    pointing at the server before Caddy can get its certificate.
-4. Fill in `app.env`, from the cPanel **Setup Node.js App** page's settings.
-   In Atlas, under **Network Access**, add the server's IP address.
-5. Copy the push notification key files into `keys`, give them to the app's
-   user (`chown -R 1000:1000 keys`), and name them in `app.env` as
-   `/run/keys/FILE`.
-6. Start it, on the newest `main` to begin with: `./update.sh main`. It waits
-   until the app is healthy.
+4. Fill in `app.env`. What each setting does is in
+   [apps/api/.env.example](apps/api/.env.example). In Atlas, under
+   **Network Access**, add the server's IP address.
+5. Add the push notification key files (see "Push notification keys").
+6. Start it: `./update.sh VERSION`, with the newest release's version. It
+   waits until the app is healthy.
+7. Add the daily backup (see "Backups").
+
+To move media from another store into the bucket, copy its files to the
+server and import them, then check with `list`:
+
+```sh
+docker compose run --rm --no-deps -v /path/to/puzzleData:/import:ro app node apps/api/dist/media/cli.js import /import
+```
 
 ### Updating
 
@@ -287,109 +291,12 @@ container, and waits until it's healthy, or shows its log. To go back, run
 it with the previous version. When a release changes the files in
 `deploy/`, its notes say so: run `git pull` first, then `./update.sh`.
 
-### Logs and commands
-
-Each container's log is kept by Docker, five files of 10 MB each:
-`docker compose logs -f app` follows the app's (one JSON object a line, as in
-"The log" below), and `caddy` and `seaweedfs` have their own.
-
-Commands run in a one-off container of the app, with its settings, beside
-the running one:
-
-```sh
-docker compose run --rm --no-deps app node apps/api/dist/admin/cli.js promote USER_NAME
-docker compose run --rm --no-deps app node apps/api/dist/media/cli.js list
-```
-
-### Backups on the server
-
-`backup.sh` makes a backup in `backups`, as described in "Backups" below,
-media included, from the bucket. It says nothing when it works. Run it daily
-from root's crontab (`crontab -e`):
-
-```sh
-0 4 * * * /opt/questoffscreen/deploy/backup.sh
-```
-
-For a database user that can only read, put its connection string in
-`backup.env` beside it, as `PQ_MONGODB_URI=…`. The backups are on the same
-server: copy one off now and then (`scp -r` or `rsync` to your computer). To
-restore one:
-
-```sh
-docker compose run --rm --no-deps -v "$PWD/backups:/backups" app node apps/api/dist/backup/cli.js restore /backups/NAME --confirm DATABASE
-```
-
-### Moving from cPanel
-
-1. **Test** on test host names (`.env`'s examples) with a copy of the
-   database, so two servers never write to the same one: restore a cPanel
-   backup into a new Atlas database, and name that database in `app.env`'s
-   `PQ_MONGODB_URI`. Set `PQ_BASE_URL` to the test site's address and leave
-   `PQ_INFRASTRUCTURE_URL` empty. Try the site by hand: sign in, open a
-   puzzle with media, upload a file, and play a puzzle through. (The browser
-   tests start a server of their own, so they can't be pointed at it.)
-2. **Copy the media**: download `storage/puzzleData` from cPanel's File
-   Manager (compress it first), copy it to the server, and import it into the
-   bucket, then check with `list`:
-
-   ```sh
-   docker compose run --rm --no-deps -v /path/to/puzzleData:/import:ro app node apps/api/dist/media/cli.js import /import
-   ```
-
-3. **Switch**: a few days before, lower the DNS records' TTL. Then set
-   `app.env` to production (the production database, and `PQ_BASE_URL`
-   `https://play.questoffscreen.com`, with `PQ_INFRASTRUCTURE_URL` empty)
-   and `.env`'s `SITE_HOSTS` to `play.questoffscreen.com`, and its
-   `MEDIA_HOST` to the media's production name if it has one (with its own A
-   record first), run `./update.sh`, and change play.questoffscreen.com's
-   **A record** to the server. Changing `MEDIA_HOST` is safe at any time:
-   the database keeps only `/puzzleData/…` paths. In the Twilio console, set
-   the webhooks to `https://play.questoffscreen.com/…`, keeping their paths.
-   Change nothing else: thepuzzlequest.com is for email only
-   ([decision 0029](docs/decisions/0029-one-address.md)), and its MX and
-   SendGrid records stay as they are.
-4. **Keep cPanel** running for a week or two, in case you switch back (the
-   A records again). Then stop its app, remove its cron jobs, and remove its
-   address from Atlas.
-
-## Deployment on cPanel (until the move to Docker)
-
-The hosting environment (cPanel) starts the application through
-[apps/api/loader.cjs](apps/api/loader.cjs), which loads the compiled `apps/api/dist/app.js`.
-
-Deploy with **Deploy HEAD Commit** in cPanel's Git Version Control. It runs the
-tasks in [.cpanel.yml](.cpanel.yml), which:
-
-1. Copy the repository, except `.git`, to the application directory. Uploaded
-   media in `storage/` isn't in the repository, so it's left alone. The
-   commit deployed is written to `DEPLOYED_COMMIT`, which the server logs on
-   starting and backups record.
-2. Install the packages listed in `package-lock.json`, including the
-   development dependencies the build needs (`npm ci --include=dev`).
-3. Compile the server to `apps/api/dist/` and build the web app to
-   `apps/web/dist/` (`npm run build`), on two CPUs, because the web app's
-   bundler otherwise can't start its threads on the shared host. A failed web
-   build leaves the previous built files in place.
-4. Remove the build and test tools (`npm prune --omit=dev`).
-5. Restart the application.
-
-The packages are installed where cPanel's **Run NPM Install** button puts
-them: in the application's Node 24 environment, in
-`/home/thepuzzlequest/nodevenv/puzzlequest/24/lib/node_modules`.
-`node_modules` in the application directory is a link to that folder, and the
-deployment recreates the link each time. The workspaces are linked into that
-folder too, because npm looks for them beside `package.json`. Production has no
-`.env` file: its settings are on cPanel's **Setup Node.js App** page. If the Node version or application
-directory changes on cPanel's **Setup Node.js App** page, update the paths at
-the top of `.cpanel.yml` to match.
-
-A failing task stops the deployment, and cPanel shows each task's output in
-the deployment log. The environment sets `NODE_ENV=production`, which would
-make npm skip the development dependencies; that's why the install needs
-`--include=dev`. npm 11 warns that it skipped some packages' install scripts;
-that's expected, because bcrypt ships prebuilt binaries and the other scripts
-only matter for tests.
+To try a version on test host names first, set up a second copy with a copy
+of the database, so two servers never write to the same one: restore a
+backup into a new Atlas database, and name that database in its `app.env`.
+The browser tests start a server of their own, so they can't be pointed at
+it: try it by hand (sign in, open a puzzle with media, upload a file, and
+play a puzzle through).
 
 ### The site's address
 
@@ -398,73 +305,47 @@ the API the iPhone and Android apps call, and Twilio's webhooks, set in the
 Twilio console. Emailed links point there, and only its pages may send
 changes with a sign-in cookie. questoffscreen.com itself is the marketing and
 sales site, and thepuzzlequest.com is for email only
-([decision 0029](docs/decisions/0029-one-address.md)).
-
-The server can still answer on a second address, `PQ_INFRASTRUCTURE_URL`,
-which sends pages opened there to the site and accepts Twilio's signatures
-for either; production leaves it empty. Why it was added is in
-[decision 0026](docs/decisions/0026-quest-offscreen.md).
+([decision 0029](docs/decisions/0029-one-address.md)). Media is read from
+`MEDIA_HOST`, media.questoffscreen.com. Changing it is safe at any time: the
+database keeps only `/puzzleData/…` paths.
 
 ### The log
 
-The server logs one JSON object per line on standard error, which Passenger
-appends to `stderr.log` in the application directory. Each request's entries
-share a `reqId`, which is also the `X-Request-Id` header, and the reference a
+The server logs one JSON object per line on standard error, which Docker
+keeps, five files of 10 MB for each container. To follow it:
+
+```sh
+docker compose logs -f app
+```
+
+`caddy` and `seaweedfs` have logs of their own. Each request's entries share
+a `reqId`, which is also the `X-Request-Id` header, and the reference a
 server error shows people. Passwords, tokens, email addresses, phone numbers
 and query strings are kept out. Security events have an `event` field:
 `sign-in-failed`, `forbidden`, `rate-limited`, `cross-site-request-refused`
 and `webhook-refused`. `PQ_LOG_LEVEL` sets the least severe entries kept
 (default `info`).
 
-Nothing else empties `stderr.log`, so a daily cron job (cPanel's **Cron Jobs**
-page, "Once Per Day") keeps it in bounds with
-[apps/api/scripts/rotate-log.sh](apps/api/scripts/rotate-log.sh): past 10 MB,
-it keeps a compressed copy and empties the file, keeping 5 copies.
-
-```sh
-sh /home/thepuzzlequest/puzzlequest/apps/api/scripts/rotate-log.sh /home/thepuzzlequest/puzzlequest/stderr.log
-```
-
 `/healthz` answers 200 while the server can reach its database, and 503 when
-it can't.
+it can't. Docker checks it, and `docker compose ps` shows the result.
 
 ### Running commands on the site
 
-Some jobs are commands: making an administrator, and checking or restoring a
-backup. cPanel's **Terminal** can run them, but two other ways don't need it:
+Some jobs are commands: making an administrator, listing media, and checking
+or restoring a backup. They run in a one-off container of the app, with its
+settings, beside the running one:
 
-- **From your own computer**, for commands that only touch the database, such
-  as `promote`. Clone the repository, run `npm ci` and
-  `npm run build --workspace=@questoffscreen/api`, and in Atlas, under
-  **Network Access**, add your computer's address (remove it afterwards).
-  Then give the site's connection string, from the **Setup Node.js App** page,
-  just for the command:
-
-  ```sh
-  PQ_MONGODB_URI='CONNECTION_STRING' node apps/api/dist/admin/cli.js promote USER_NAME
-  ```
-
-- **As a one-off cron job**, for commands that need the server's files, such
-  as checking or restoring a backup. On the **Cron Jobs** page, add a job for
-  a minute or two from now (set the minute, hour, day and month, not a
-  "Common Setting", so it runs once), whose command starts with the app's
-  Node and saves what it says:
-
-  ```sh
-  . /home/thepuzzlequest/nodevenv/puzzlequest/24/bin/activate && node /home/thepuzzlequest/puzzlequest/apps/api/dist/backup/cli.js verify /home/thepuzzlequest/backups/NAME >> /home/thepuzzlequest/command-output.txt 2>&1
-  ```
-
-  Once it has run, **delete the job**, and read `command-output.txt` in File
-  Manager. A job holding a connection string must be deleted promptly.
+```sh
+docker compose run --rm --no-deps app node apps/api/dist/media/cli.js list
+```
 
 ### Making an administrator
 
 A new site has no administrator: signing up makes a player, however early.
-Sign up on the site, then run `promote` with your user name, from your own
-computer as above (or in the Terminal):
+Sign up on the site, then run `promote` with your user name:
 
 ```sh
-node apps/api/dist/admin/cli.js promote USER_NAME
+docker compose run --rm --no-deps app node apps/api/dist/admin/cli.js promote USER_NAME
 ```
 
 It signs that user out, so their next sign-in has the new role. After that,
@@ -473,20 +354,16 @@ administrators can make others administrators by editing their profiles.
 ### Push notification keys
 
 The server sends push notifications to the apps with Apple's and Firebase's
-key files, which stay on the host and never go in the repository. Put them in
-a folder of their own in the home directory, such as
-`/home/thepuzzlequest/pq-private-keys`, outside the application's folder (which a
-deployment may replace) and outside `public_html`:
+key files, which stay on the server and never go in the repository:
 
-1. In cPanel's **File Manager**, make the folder and upload the files: the
-   `.p8` key from the Apple Developer account, and the service account's JSON
-   file from the Firebase console.
-2. Select each file, choose **Permissions**, and set them to `600`, so only
-   the account can read them.
-3. On the **Setup Node.js App** page, set `PQ_APNS_KEY_FILE` and
-   `PQ_FCM_SERVICE_ACCOUNT_FILE` to the files' full paths, with Apple's other
-   three settings (see [apps/api/.env.example](apps/api/.env.example)), and
-   restart the application.
+1. Copy the files into `keys`: the `.p8` key from the Apple Developer
+   account, and the service account's JSON file from the Firebase console.
+2. Give them to the app's user, and only it: `chown -R 1000:1000 keys` and
+   `chmod 600 keys/*`.
+3. In `app.env`, set `PQ_APNS_KEY_FILE` and `PQ_FCM_SERVICE_ACCOUNT_FILE` to
+   `/run/keys/FILE`, where the app sees the folder, with Apple's other three
+   settings (see [apps/api/.env.example](apps/api/.env.example)). Then
+   restart the app: `docker compose up -d app`.
 
 Apple's keys can be limited to one of its environments: **Production**, where
 apps from the App Store and TestFlight register, or **Sandbox**, where apps
@@ -511,102 +388,82 @@ a refusal also logs Apple's or Google's reason, and for Apple, the environment.
 
 A backup holds what Git doesn't: the database and the uploaded media. The code
 is rebuilt from the commit a backup records. Each backup is a folder in
-`~/backups`, named by when it was made, holding every collection as
-compressed Extended JSON (exact IDs and dates), a copy of the uploaded media
-(from `storage/puzzleData`, or the bucket if media is kept in one),
-and a `manifest.json` of record counts and checksums. Sessions and emailed
-links are left out, so after a restore everyone signs in again. The newest 14
-backups are kept, and the newest of each of the last 8 weeks. The commands are
-in [apps/api/src/backup/cli.ts](apps/api/src/backup/cli.ts).
+`backups`, named by when it was made, holding every collection as
+compressed Extended JSON (exact IDs and dates), a copy of the media from the
+bucket, and a `manifest.json` of record counts and checksums. Sessions and
+emailed links are left out, so after a restore everyone signs in again. The
+newest 14 backups are kept, and the newest of each of the last 8 weeks. The
+commands are in [apps/api/src/backup/cli.ts](apps/api/src/backup/cli.ts).
 
-**Nightly backups aren't turned on yet.** The backups sit on the same server
-as the app, which protects against mistakes, such as a bad migration or a
-wrong deletion, but not against losing the host: download one now and then
-(compress its folder in File Manager, then download it). To turn them on:
+[backup.sh](deploy/backup.sh) makes one. It says nothing when it works. Run
+it daily from root's crontab (`crontab -e`), keeping what it says if it
+fails:
 
-1. In Atlas, under **Database Access**, add a database user for backups with
-   the built-in role **Only read any database**, so a leaked backup
-   credential can't change anything.
-2. In your home folder, create `.puzzlequest-backup.env`, readable only by
-   you (`chmod 600`), holding that user's connection string, for the same
-   database as the site's:
+```sh
+0 4 * * * /opt/questoffscreen/deploy/backup.sh >> /var/log/questoffscreen-backup.log 2>&1
+```
 
-   ```sh
-   PQ_MONGODB_URI=mongodb+srv://backup:PASSWORD@CLUSTER/DATABASE?retryWrites=true&w=majority
-   ```
+So that a leaked backup credential can't change anything, give it a database
+user of its own: in Atlas, under **Database Access**, add a user with the
+built-in role **Only read any database**, and put its connection string, for
+the site's database, in `backup.env` beside `backup.sh` (`chmod 600`):
 
-3. Add a daily cron job ("Once Per Day"; early morning is quietest). It says
-   nothing when it works, so cron only reports failures:
+```sh
+PQ_MONGODB_URI=mongodb+srv://backup:PASSWORD@CLUSTER/DATABASE?retryWrites=true&w=majority
+```
 
-   ```sh
-   . /home/thepuzzlequest/nodevenv/puzzlequest/24/bin/activate && node --env-file=/home/thepuzzlequest/.puzzlequest-backup.env /home/thepuzzlequest/puzzlequest/apps/api/dist/backup/cli.js backup
-   ```
+The backups are on the same server as the app, which protects against
+mistakes, such as a bad migration or a wrong deletion, but not against losing
+the server: copy one off now and then (`scp -r` or `rsync` to your computer).
+To check a backup is whole (it writes "Whole: …", or what's wrong):
 
-4. The next day, check a backup is whole, with the `verify` command, as a
-   one-off cron job (see "Running commands on the site"). It writes
-   "Whole: …", or what's wrong.
+```sh
+docker compose run --rm --no-deps -v "$PWD/backups:/backups" app node apps/api/dist/backup/cli.js verify /backups/NAME
+```
 
 **Restoring.** A restore replaces the database's collections and the media
 with a backup's, rebuilds the indexes, and checks the result against the
-manifest. It needs the server's files and a user that can write, so run it as
-a one-off cron job (see "Running commands on the site") with the site's own
-connection string, from the **Setup Node.js App** page:
+manifest:
 
-1. Check the backup, with `verify`, as a one-off job.
-2. Restore it, as a one-off job, confirming the database's name, since it
-   replaces what's there; then delete the job at once, since it holds the
-   connection string:
+1. Check the backup, with `verify`.
+2. Restore it, confirming the database's name, since it replaces what's
+   there:
 
    ```sh
-   . /home/thepuzzlequest/nodevenv/puzzlequest/24/bin/activate && PQ_MONGODB_URI='CONNECTION_STRING' node /home/thepuzzlequest/puzzlequest/apps/api/dist/backup/cli.js restore /home/thepuzzlequest/backups/NAME --confirm DATABASE >> /home/thepuzzlequest/command-output.txt 2>&1
+   docker compose run --rm --no-deps -v "$PWD/backups:/backups" app node apps/api/dist/backup/cli.js restore /backups/NAME --confirm DATABASE
    ```
 
 3. The command says which commit made the backup. If the code has changed the
-   data's shape since then, deploy that commit, or run the later migrations
-   on the restored data.
-4. Restart the app, with **Restart** on the **Setup Node.js App** page.
+   data's shape since then, run that version, or run the later migrations on
+   the restored data.
+4. Restart the app: `docker compose restart app`.
 
 **Practice.** To check a backup restores, without touching production,
-restore a downloaded copy into a local database and folder:
+restore a copy into a local database and folder:
 
 ```sh
 npm run build --workspace=@questoffscreen/api
 PQ_MONGODB_URI=mongodb://localhost:27017/puzzlequest-drill node apps/api/dist/backup/cli.js restore ~/Downloads/NAME --media /tmp/puzzlequest-drill-media
 ```
 
-With media in a bucket (below), the backup and restore commands need the
-`PQ_MEDIA_*` settings too, or they back up, and restore into, the empty
-`storage/puzzleData` folder: add them to `.puzzlequest-backup.env`, and to a
-restore's command line. `--media FOLDER` always means a folder.
+`--media FOLDER` always means a folder; without it, the commands use the
+configured media store.
 
-### Puzzle media in a bucket
+### Puzzle media
 
-Uploaded pictures, recordings and films can be kept in a bucket of any
-S3-compatible service (Amazon S3, Cloudflare R2, Backblaze B2, Google Cloud
-Storage and others) instead of `storage/puzzleData`. Puzzles still show
-them at `/puzzleData/NAME`, which then redirects to the bucket's public
-address. Why, and how, is in
+Uploaded pictures, recordings and films are kept in a media store: in
+production, the SeaweedFS bucket, read through Caddy at `MEDIA_HOST`; in
+development, without the `PQ_MEDIA_S3_*` settings, the `storage/puzzleData`
+folder. Puzzles show them at `/puzzleData/NAME`, which, with a bucket,
+redirects to its public address. Why, and how, is in
 [decision 0027](docs/decisions/0027-media-stores.md).
 
-1. Make a bucket, and give it a public address: a custom domain (such as
-   media.questoffscreen.com) on the bucket, or a CDN in front of it. Anyone
-   must be able to read its files there, as anyone can read
-   `/puzzleData` today.
-2. Make an access key for the server that can read, write, list and delete
-   in that bucket only.
-3. Copy the files in `storage/puzzleData` into the bucket, with the same
-   names: download them in File Manager, then upload them in the service's
-   own console.
-4. On the **Setup Node.js App** page, set `PQ_MEDIA_S3_BUCKET`,
-   `PQ_MEDIA_S3_REGION`, `PQ_MEDIA_S3_ACCESS_KEY_ID`,
-   `PQ_MEDIA_S3_SECRET_ACCESS_KEY` and `PQ_MEDIA_PUBLIC_URL`; and, for any
-   service but Amazon S3, `PQ_MEDIA_S3_ENDPOINT`. `apps/api/.env.example`
-   says what each is. Then restart the app. Its `starting` log line shows
-   the bucket as `media`.
-5. Open an image puzzle to check its picture shows.
-
-To go back to the folder, copy the files back, clear the settings, and
-restart.
+Any S3-compatible service (Amazon S3, Cloudflare R2, Backblaze B2, Google
+Cloud Storage and others) can take SeaweedFS's place: copy the files into its
+bucket with the same names, set the `PQ_MEDIA_S3_*` settings in `app.env`
+(`apps/api/.env.example` says what each is), point `MEDIA_HOST` at its public
+address, and restart. The app's `starting` log line shows the bucket as
+`media`.
 
 The tests of keeping media in a bucket need an S3-compatible server. Locally,
 install SeaweedFS (`brew install seaweedfs`), then:
@@ -677,7 +534,7 @@ every pull request and on every push to `main`:
 The "Image" workflow ([.github/workflows/image.yml](.github/workflows/image.yml))
 builds the server's container image on every pull request and starts it
 with a database, checking it becomes healthy and serves the site; from
-`main` and release tags it also publishes it (see "Deployment with Docker").
+`main` and release tags it also publishes it (see "Deployment").
 
 Dependabot ([.github/dependabot.yml](.github/dependabot.yml)) opens weekly
 update PRs for npm packages, GitHub Actions, and the Docker images. Minor and patch npm updates

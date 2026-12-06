@@ -5,7 +5,6 @@ import helmet from "helmet";
 import { config } from "./config.js";
 import { sendWebAppNotFound } from "./controllers/web.controller.js";
 import { sendErrorPage } from "./errorPage.js";
-import { redirectInfrastructureVisits } from "./middleware/infrastructureRedirect.js";
 import { contentSecurityPolicy } from "./middleware/contentSecurityPolicy.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { logRequests } from "./middleware/requestLogging.js";
@@ -34,8 +33,8 @@ export function createApp(): Express {
   app.use(logRequests);
 
   if (config.PQ_TRUST_PROXY !== undefined) {
-    // Required behind a reverse proxy (such as cPanel's Apache front end) so
-    // that client IP addresses, and therefore rate limits, are per client.
+    // Required behind a reverse proxy (such as Caddy, in production) so that
+    // client IP addresses, and therefore rate limits, are per client.
     app.set("trust proxy", config.PQ_TRUST_PROXY);
   }
 
@@ -55,10 +54,6 @@ export function createApp(): Express {
       },
     })
   );
-
-  // Before anything answers a page, so that pages opened on the
-  // infrastructure address go to the website's.
-  app.use(redirectInfrastructureVisits);
 
   app.use(contentSecurityPolicy);
 
