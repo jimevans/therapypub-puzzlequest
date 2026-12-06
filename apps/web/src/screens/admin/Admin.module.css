@@ -20,6 +20,15 @@
   text-underline-offset: 6px;
 }
 
+/* The foot of every administrators' screen: which release is running. */
+.serverVersion {
+  margin-top: var(--space-6);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
 .heading {
   display: flex;
   flex-wrap: wrap;

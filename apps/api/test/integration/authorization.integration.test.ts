@@ -130,6 +130,7 @@ const ROUTES: [string, string, Policy][] = [
   ["get", "/api/v1/docs/swagger-ui-bundle.js", PUBLIC],
 
   ["get", "/api/v1/openapi.json", PUBLIC],
+  ["get", "/api/v1/server", ADMIN],
   ["post", "/api/v1/sessions", PUBLIC],
   ["get", "/api/v1/sessions/current", SIGNED_IN],
   ["delete", "/api/v1/sessions/current", PUBLIC],

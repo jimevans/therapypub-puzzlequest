@@ -1,7 +1,16 @@
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
+import { api, dataOrThrow } from "../../api";
 import { PageShell } from "../../ui/PageShell";
 import styles from "./Admin.module.css";
+
+/** Which release of the server is running; it changes only on a deploy. */
+const serverInfoQuery = queryOptions({
+  queryKey: ["server"],
+  queryFn: async () => dataOrThrow(await api.GET("/server")),
+  staleTime: Infinity,
+});
 
 const SECTIONS = [
   { id: "quests", label: "Quests" },
@@ -25,7 +34,27 @@ export function AdminFrame({ children }: { children: ReactNode }) {
         ))}
       </nav>
       {children}
+      <ServerVersion />
     </PageShell>
+  );
+}
+
+/**
+ * The foot of administrators' screens: which release of the server is
+ * running, from the server itself, so it's right just after a deploy even
+ * if the browser kept an older copy of these pages. Nothing if it won't say.
+ */
+function ServerVersion() {
+  const server = useQuery(serverInfoQuery);
+  const info = server.data;
+  if (typeof info?.version !== "string") {
+    return null;
+  }
+  return (
+    <footer className={styles.serverVersion}>
+      Quest Offscreen server {info.version} ({info.commit.slice(0, 7)}), API{" "}
+      {info.apiVersion}
+    </footer>
   );
 }
 

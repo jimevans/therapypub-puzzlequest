@@ -4,7 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api";
-import { aUser, ok, refusal, withOneEntry } from "../../test/fakes";
+import {
+  SERVER_INFO,
+  aUser,
+  ok,
+  refusal,
+  withOneEntry,
+} from "../../test/fakes";
 import { AdminLayout } from "./AdminLayout";
 import { PuzzlesList } from "./PuzzlesList";
 import { QuestsList } from "./QuestsList";
@@ -111,7 +117,8 @@ afterEach(() => {
 
 describe("the admin layout", () => {
   it("links the lists, marking the current one", () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ user: BOSS }) as never);
+    vi.spyOn(api, "GET").mockImplementation((async (path: string) =>
+      path === "/server" ? ok(SERVER_INFO) : ok({ user: BOSS })) as never);
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={["/puzzles"]}>
@@ -136,6 +143,26 @@ describe("the admin layout", () => {
       "/quests"
     );
     expect(screen.getByRole("heading", { name: "Listed" })).toBeVisible();
+  });
+
+  it("says which release of the server is running, at the foot", async () => {
+    vi.spyOn(api, "GET").mockImplementation((async (path: string) =>
+      path === "/server" ? ok(SERVER_INFO) : ok({ user: BOSS })) as never);
+    show(<AdminLayout />);
+
+    const footer = await screen.findByRole("contentinfo");
+    expect(footer).toHaveTextContent(
+      "Quest Offscreen server 1.6.0 (0123456), API 1.3.0"
+    );
+  });
+
+  it("leaves the foot empty if the server won't say", async () => {
+    vi.spyOn(api, "GET").mockImplementation((async (path: string) =>
+      path === "/server" ? refusal("forbidden") : ok({ user: BOSS })) as never);
+    show(<AdminLayout />);
+
+    await waitFor(() => expect(api.GET).toHaveBeenCalledWith("/server"));
+    expect(screen.queryByText(/Quest Offscreen server/)).toBeNull();
   });
 });
 

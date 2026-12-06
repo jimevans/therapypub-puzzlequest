@@ -5,7 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api";
-import { aUser, ok, refusal, withOneEntry } from "../../test/fakes";
+import {
+  aUser,
+  ok,
+  refusal,
+  withOneEntry,
+  SERVER_INFO,
+} from "../../test/fakes";
 import QuestConsole from "./QuestConsole";
 import { describeEvent } from "./describeEvent";
 
@@ -205,6 +211,9 @@ function apiQuest(
     }
     if (path === "/quests/{questName}/challenges") {
       return ok({ challenges });
+    }
+    if (path === "/server") {
+      return ok(SERVER_INFO);
     }
     if (path === "/quests/{questName}/events") {
       // What an event doesn't say is null, as the API gives it.

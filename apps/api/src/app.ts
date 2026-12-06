@@ -14,7 +14,7 @@ import { ensureDefaultOrganization } from "./models/organization.model.js";
 import { pushPlatforms } from "./services/push.service.js";
 import * as WebSocketService from "./services/websocket.service.js";
 import { createShutdown } from "./shutdown.js";
-import { runningCommit } from "./version.js";
+import { runningCommit, serverVersion } from "./version.js";
 
 // An error nothing caught leaves the server in a state no one planned for,
 // so it's logged and the process ends; the host starts a fresh one.
@@ -30,6 +30,7 @@ process.on("unhandledRejection", (err) => {
 logger.info(
   {
     configSource,
+    version: serverVersion(),
     commit: runningCommit(),
     pushNotifications: pushPlatforms(),
     media: mediaStore.location,

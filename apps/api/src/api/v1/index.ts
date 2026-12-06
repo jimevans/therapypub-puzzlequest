@@ -7,6 +7,7 @@ import { type AnyRoute, defineRoute, registerRoutes } from "./route.js";
 import { playingRoutes } from "./playing.js";
 import { puzzleRoutes } from "./puzzles.js";
 import { questRoutes } from "./quests.js";
+import { serverRoutes } from "./server.js";
 import { sessionRoutes } from "./sessions.js";
 import { shareLinkRoutes } from "./shareLinks.js";
 import { spectatingRoutes } from "./spectating.js";
@@ -49,6 +50,7 @@ export const v1Routes: AnyRoute[] = [
   ...shareLinkRoutes,
   ...staffRoutes,
   ...webhookRoutes,
+  ...serverRoutes,
 ];
 
 const v1Router = express.Router();
