@@ -1,6 +1,6 @@
 {
   "name": "@questoffscreen/e2e",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Browser tests of the whole product, with WebdriverIO over WebDriver BiDi",
   "private": true,
   "type": "module",
