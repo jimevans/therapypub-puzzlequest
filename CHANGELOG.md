@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-06
+
 ### Administrators
 
 - The quest list's Copy and Delete buttons sit side by side, rather than
