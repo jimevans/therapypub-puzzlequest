@@ -13,12 +13,17 @@ import {
 } from "../../schemas/quest.schemas.js";
 import * as ChallengeService from "../../services/challenge.service.js";
 import * as MessagingService from "../../services/messaging.service.js";
-import { drawQrCards } from "../../services/qrCards.js";
+import { cardsForStops, drawQrCards } from "../../services/qrCards.js";
 import * as QuestService from "../../services/quest.service.js";
 import * as UserService from "../../services/user.service.js";
 import type { ServiceResult } from "../../types.js";
 import { pageQuery, pageSchema } from "../paging.js";
-import { Problems, type ProblemType, sendServiceProblem } from "../problems.js";
+import {
+  Problems,
+  type ProblemType,
+  sendProblem,
+  sendServiceProblem,
+} from "../problems.js";
 import {
   questEventSchema,
   questSchema,
@@ -605,7 +610,7 @@ export const questRoutes = [
     operationId: "getQuestQrCards",
     summary: "Get a quest's activation cards",
     description:
-      "A PDF of cards to print, one for each of the quest's stops in order, each with the stop's activation QR code and code, the stop's number, and the quest's name. A stop's card word, if it has one, is printed large; when the quest has any, every card but the last says to save it. Ten 3.5 × 2 inch cards to a US Letter sheet, laid out for perforated business-card sheets (Avery 8371 and compatibles).",
+      "A PDF of cards to print, one for each of the quest's stops in order (except stops that activate themselves, which need none; a quest whose every stop does has no cards, and gets not-found), each with the stop's activation QR code and code, the stop's number, and the quest's name. A stop's card word, if it has one, is printed large; when the quest has any, every card but the last says to save it. Ten 3.5 × 2 inch cards to a US Letter sheet, laid out for perforated business-card sheets (Avery 8371 and compatibles).",
     tags: ["Quests"],
     access: "admin",
     request: { params: questParams },
@@ -625,19 +630,20 @@ export const questRoutes = [
       }
       // Every entry plays the same stops, with the same codes.
       const [quest] = found.data;
+      const cards = cardsForStops(quest.displayName, quest.puzzles);
+      if (cards.length === 0) {
+        sendProblem(
+          res,
+          Problems.notFound,
+          "Every stop in this quest activates itself, so it has no cards"
+        );
+        return;
+      }
       const pdf = new PDFDocument({ autoFirstPage: false });
       const chunks: Buffer[] = [];
       pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
       const ended = new Promise((resolve) => pdf.on("end", resolve));
-      drawQrCards(
-        pdf,
-        quest.puzzles.map((puzzle, index) => ({
-          questName: quest.displayName,
-          stopNumber: index + 1,
-          activationCode: puzzle.activationCode,
-          ...(puzzle.cardWord ? { cardWord: puzzle.cardWord } : {}),
-        }))
-      );
+      drawQrCards(pdf, cards);
       pdf.end();
       await ended;
       res

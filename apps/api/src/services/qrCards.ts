@@ -15,6 +15,38 @@ export interface QrCard {
   cardWord?: string;
 }
 
+/** A quest's stop, as far as its card is concerned. */
+export interface CardStop {
+  activationCode: string;
+  cardWord?: string;
+  activatesItself?: boolean;
+}
+
+/**
+ * The cards for a quest's stops, in order. A stop that activates itself has
+ * no code to find, so no card; the others keep their numbers in the quest.
+ * @param questName the quest's display name
+ * @param stops the quest's stops, in order
+ * @returns the cards; none if every stop activates itself
+ */
+export function cardsForStops(
+  questName: string,
+  stops: readonly CardStop[]
+): QrCard[] {
+  return stops.flatMap((stop, index) =>
+    stop.activatesItself
+      ? []
+      : [
+          {
+            questName,
+            stopNumber: index + 1,
+            activationCode: stop.activationCode,
+            ...(stop.cardWord ? { cardWord: stop.cardWord } : {}),
+          },
+        ]
+  );
+}
+
 const INCH = 72;
 
 /**

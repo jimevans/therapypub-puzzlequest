@@ -1,6 +1,10 @@
 import PDFDocument from "pdfkit";
 import { describe, expect, it, vi } from "vitest";
-import { type QrCard, drawQrCards } from "../../src/services/qrCards.js";
+import {
+  type QrCard,
+  cardsForStops,
+  drawQrCards,
+} from "../../src/services/qrCards.js";
 
 function cards(count: number, words: string[] = []): QrCard[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -67,5 +71,33 @@ describe("activation cards", () => {
       "3",
       "Harbor Walk",
     ]);
+  });
+});
+
+describe("the cards for a quest's stops", () => {
+  it("leave out stops that activate themselves, the others keeping their numbers", () => {
+    expect(
+      cardsForStops("Harbor Walk", [
+        { activationCode: "code-1", cardWord: "SHOW" },
+        { activationCode: "code-2", activatesItself: true, cardWord: "LOST" },
+        { activationCode: "code-3", activatesItself: false },
+      ])
+    ).toEqual([
+      {
+        questName: "Harbor Walk",
+        stopNumber: 1,
+        activationCode: "code-1",
+        cardWord: "SHOW",
+      },
+      { questName: "Harbor Walk", stopNumber: 3, activationCode: "code-3" },
+    ]);
+  });
+
+  it("are none when every stop activates itself", () => {
+    expect(
+      cardsForStops("Harbor Walk", [
+        { activationCode: "code-1", activatesItself: true },
+      ])
+    ).toEqual([]);
   });
 });

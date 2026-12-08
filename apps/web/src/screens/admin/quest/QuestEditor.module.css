@@ -102,6 +102,20 @@
 }
 
 /* Optional: the word on the stop's QR card, for the cards' mini-game. */
+.activatesItself {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-size);
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+}
+
+.activatesItself input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 .cardWord {
   display: flex;
   flex-wrap: wrap;

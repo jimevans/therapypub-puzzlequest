@@ -629,6 +629,10 @@ function Console({ quest }: { quest: Quest }) {
   const encodedName = encodeURIComponent(quest.questName);
   const entries = entriesOf(quest);
   const single = entries.length === 1;
+  // Stops that start themselves have no cards; a quest of only those has none.
+  const hasCards = (quest.entries[0]?.puzzles ?? []).some(
+    (puzzle) => !puzzle.activatesItself
+  );
   // In a race, the entrant chosen to look at closely, if any.
   const chosen = single
     ? entries[0]
@@ -712,15 +716,17 @@ function Console({ quest }: { quest: Quest }) {
             Run book (PDF)
           </a>
         </li>
-        <li>
-          <a
-            id="qr-cards"
-            href={`/api/v1/quests/${encodedName}/qr-cards`}
-            download={`${quest.questName}-qr-cards.pdf`}
-          >
-            QR cards to print (PDF)
-          </a>
-        </li>
+        {hasCards && (
+          <li>
+            <a
+              id="qr-cards"
+              href={`/api/v1/quests/${encodedName}/qr-cards`}
+              download={`${quest.questName}-qr-cards.pdf`}
+            >
+              QR cards to print (PDF)
+            </a>
+          </li>
+        )}
         <li>
           <Link id="edit-quest" to={`/quest/${encodedName}/edit`}>
             Edit

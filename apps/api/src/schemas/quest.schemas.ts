@@ -19,6 +19,10 @@ const questPuzzle = z.object({
       description:
         "A word or phrase printed large on the stop's QR card, for a mini-game in which the players put the cards' words together. Empty removes it; left out, it stays as it is.",
     }),
+  activatesItself: z.boolean().optional().meta({
+    description:
+      "True if the stop activates itself as soon as the players reach it, with no code to find, and has no QR card. Left out, it stays as it is; a new stop needs its code.",
+  }),
 });
 
 /** A user or team playing a quest, by name. */
