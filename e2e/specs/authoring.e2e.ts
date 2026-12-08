@@ -242,6 +242,20 @@ describe("authoring", () => {
     ).getLocation();
     expect(Math.abs(copy.y - remove.y)).toBeLessThan(4);
     expect(copy.x).toBeLessThan(remove.x);
+    // And each one's text is in its middle, not at its top.
+    for (const label of ["Copy", "Delete"]) {
+      const offset = await browser.execute((selector) => {
+        const button = document.querySelector(selector)!;
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        const box = button.getBoundingClientRect();
+        const words = text.getBoundingClientRect();
+        return Math.abs(
+          words.top + words.height / 2 - (box.top + box.height / 2)
+        );
+      }, `[aria-label="${label} An Authored Quest"]`);
+      expect(offset).toBeLessThan(3);
+    }
     await expectAccessible();
   });
 

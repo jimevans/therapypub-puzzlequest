@@ -25,6 +25,8 @@ description at `/api/v1/openapi.json`.
   a stop has no card word, the console shows it as having no code and offers
   no QR code for it, and the QR cards leave it out. A quest whose every stop
   starts without a code has no cards to print.
+- The buttons in the lists of quests, puzzles, users and teams have their
+  text in the middle again, not at the top.
 
 ### The API
 
