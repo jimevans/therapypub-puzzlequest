@@ -191,18 +191,25 @@ describe("authoring", () => {
     );
 
     // Moved the way a hand would: the list follows the pointer once it has
-    // moved a few pixels, and needs moves to follow.
+    // moved a few pixels, and needs moves to follow. A slow browser can miss
+    // moves made in a fixed time, so the button stays held (one pointer, its
+    // release skipped) while the pointer moves until the list says the row is
+    // over the top position; only then is it let go.
     const handle = await $('button[aria-label="Move A Text Puzzle"]');
     const target = await $('button[aria-label="Move A Renamed Puzzle"]');
-    await browser
-      .action("pointer")
+    const pointer = () => browser.action("pointer", { id: "dragging" });
+    await pointer()
       .move({ origin: handle })
       .down()
       .move({ origin: handle, y: -10, duration: 100 })
-      .move({ origin: target, duration: 300 })
-      .pause(200)
-      .up()
-      .perform();
+      .perform(true);
+    await browser.waitUntil(async () => {
+      await pointer().move({ origin: target, duration: 100 }).perform(true);
+      return (await announced()).includes(
+        "A Text Puzzle is over position 1 of 2"
+      );
+    });
+    await pointer().up().perform();
     await browser.waitUntil(
       async () =>
         JSON.stringify(await order()) ===
