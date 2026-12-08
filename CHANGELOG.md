@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-08
+
 ### Players
 
 - Signing in takes an email address as well as a user name. The website's
