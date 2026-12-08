@@ -109,10 +109,12 @@ export default [
     "src/screens/staff/StaffQuest.tsx",
     "6 KB"
   ),
+  // 45 KB from 44 (2026-12-08): stops that start without a code show no code
+  // or QR code, and a quest of only those offers no QR cards.
   onTopOfFirstLoad(
     "The quest console",
     "src/screens/questConsole/QuestConsole.tsx",
-    "44 KB"
+    "45 KB"
   ),
   // 54 KB from 53 (2026-12-05): its entrant picker became a file of its own,
   // shared with copying a quest, which costs about 210 bytes as a second file.
