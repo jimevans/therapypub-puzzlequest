@@ -115,14 +115,16 @@ describe("signing in", () => {
 
     const unknown = await login("nobody", "secret password");
     const wrong = await login("known", "secret password");
+    const unknownEmail = await login("nobody@example.com", "secret password");
+    const wrongByEmail = await login("known@example.com", "secret password");
 
-    for (const response of [unknown, wrong]) {
+    for (const response of [unknown, wrong, unknownEmail, wrongByEmail]) {
       expect(response.status).toBe(401);
       expect(JSON.parse(response.text)).toEqual({
         type: "/problems/sign-in-failed",
-        title: "Incorrect user name or password",
+        title: "Incorrect user name, email address or password",
         status: 401,
-        detail: "Incorrect user name or password",
+        detail: "Incorrect user name, email address or password",
       });
     }
     // Logged by the user's ID when there's an account, and never by the
@@ -131,6 +133,8 @@ describe("signing in", () => {
     expect(
       logs.filter((entry) => entry.event === "sign-in-failed")
     ).toMatchObject([
+      { level: "warn", knownUser: false },
+      { level: "warn", userId: known!._id.toString() },
       { level: "warn", knownUser: false },
       { level: "warn", userId: known!._id.toString() },
     ]);
@@ -159,6 +163,19 @@ describe("signing in", () => {
     expect(response.status).toBe(201);
   });
 
+  it("signs in with the account's email address, in any case and with spaces around it", async () => {
+    await createUser("known");
+    vi.mocked(bcrypt.compare).mockImplementation(
+      async (password, hash) =>
+        password === "right password" && hash === "hash-of-known"
+    );
+
+    const response = await login("  Known@Example.COM ", "right password");
+
+    expect(response.status).toBe(201);
+    expect(JSON.parse(response.text).user.userName).toBe("known");
+  });
+
   it("limits failed attempts per user name, without locking out others at the same address", async () => {
     await createUser("unlucky");
     await createUser("neighbor");
@@ -177,6 +194,17 @@ describe("signing in", () => {
       status: 429,
     });
     expect((await login("neighbor", "wrong")).status).toBe(401);
+  });
+
+  it("counts failed attempts by user name and by email address together", async () => {
+    await createUser("switcher");
+    for (let attempt = 0; attempt < 5; attempt++) {
+      expect((await login("switcher", "wrong")).status).toBe(401);
+      expect((await login("Switcher@example.com", "wrong")).status).toBe(401);
+    }
+
+    expect((await login("switcher", "wrong")).status).toBe(429);
+    expect((await login("switcher@example.com", "wrong")).status).toBe(429);
   });
 });
 

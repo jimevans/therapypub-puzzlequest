@@ -110,6 +110,20 @@ describe("invalid input", () => {
     expect(await UserModel.countDocuments()).toBe(2);
   });
 
+  it('refuses a user name with "@", which signing in would take for an email address', async () => {
+    const response = await send("post", "/api/v1/users", null).send({
+      userName: "someone@example.com",
+      email: "someone@example.com",
+      password: "a long enough password",
+    });
+
+    expect(response.status).toBe(400);
+    expect(JSON.parse(response.text).errors).toEqual([
+      { path: "body.userName", message: 'Must not contain "@"' },
+    ]);
+    expect(await UserModel.countDocuments()).toBe(2);
+  });
+
   it("reports a quest assigned to something other than a user or team", async () => {
     const response = await send("post", "/api/v1/quests").send({
       questName: "quest",

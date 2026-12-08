@@ -2030,6 +2030,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description The user name or email address of the account. Text containing "@" is taken as an email address, since user names can't contain it. */
                     userName: string;
                     password: string;
                     /**
@@ -2063,7 +2064,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description /problems/sign-in-failed: Incorrect user name or password. */
+            /** @description /problems/sign-in-failed: Incorrect user name, email address or password. */
             401: {
                 headers: {
                     [name: string]: unknown;

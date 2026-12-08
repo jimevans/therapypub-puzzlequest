@@ -88,12 +88,12 @@ describe("an account", () => {
     await signIn(userName, PASSWORD);
 
     await expect($('[role="alert"]')).toHaveText(
-      "Incorrect user name or password"
+      "Incorrect user name, email address or password"
     );
   });
 
-  it("edits its details, and shows the phone number as typed in", async () => {
-    await signIn(userName, newPassword);
+  it("signs in by email address, and edits its details, showing the phone number as typed in", async () => {
+    await signIn(email, newPassword);
     await expect($(`a[href="/user/${userName}"]`)).toExist();
 
     await browser.url(`/user/${userName}`);
@@ -181,7 +181,7 @@ describe("a player deleting their account", () => {
 
     await signIn(userName);
     await expect($("[role='alert']")).toHaveText(
-      expect.stringContaining("Incorrect user name or password")
+      expect.stringContaining("Incorrect user name, email address or password")
     );
   });
 });

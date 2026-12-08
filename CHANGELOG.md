@@ -8,6 +8,23 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Players
+
+- Signing in takes an email address as well as a user name. The website's
+  field says "User name or email"; the apps take either already, under their
+  old label, until their next update.
+- A new user name can't contain "@", so it can't be taken for an email
+  address.
+
+### The API
+
+- API version 1.4.0: `POST /sessions` takes the account's user name or email
+  address in `userName`. Text with "@" is taken as an email address. Failed
+  attempts count against the account, whichever way it was named.
+- `POST /users` refuses a user name containing "@" (`Must not contain "@"`).
+- The `sign-in-failed` problem's title is now "Incorrect user name, email
+  address or password".
+
 ## 1.7.0 — 2026-12-06
 
 ### Administrators

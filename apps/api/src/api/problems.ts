@@ -41,10 +41,10 @@ export const Problems = {
   },
   signInFailed: {
     type: "/problems/sign-in-failed",
-    title: "Incorrect user name or password",
+    title: "Incorrect user name, email address or password",
     status: 401,
     description:
-      "The user name and password don't match an account. Which of them is wrong isn't said.",
+      "The user name or email address and the password don't match an account. Which is wrong isn't said.",
   },
   forbidden: {
     type: "/problems/forbidden",

@@ -263,6 +263,31 @@ export async function getUserByUserName(
 }
 
 /**
+ * Gets the user someone signing in names: by email address if the text
+ * contains "@" (which user names can't), otherwise by user name. Both are
+ * kept in lower case.
+ * @param identifier the user name or email address typed
+ * @returns a result containing the user, or a not-found error result
+ */
+export async function getUserBySignInName(
+  identifier: string
+): Promise<UserResult> {
+  const normalized = identifier.trim().toLowerCase();
+  const foundUser = await UserModel.findOne(
+    normalized.includes("@") ? { email: normalized } : { userName: normalized }
+  );
+  if (foundUser === null) {
+    return {
+      status: "error",
+      statusCode: 404,
+      reason: "not-found",
+      message: "No user with that user name or email address found",
+    };
+  }
+  return { status: "success", statusCode: 200, data: new User(foundUser) };
+}
+
+/**
  * Gets all users having the given phone number.
  * @param phoneNumber the phone number of the user to get
  * @returns a result containing the matching users, or an error result

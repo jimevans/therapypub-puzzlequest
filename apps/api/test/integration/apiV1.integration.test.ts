@@ -302,7 +302,7 @@ describe("the OpenAPI document", () => {
       "/problems/body-too-large: Request too large."
     );
     expect(signIn.responses["401"].description).toBe(
-      "/problems/sign-in-failed: Incorrect user name or password."
+      "/problems/sign-in-failed: Incorrect user name, email address or password."
     );
     expect(
       signIn.responses["401"].content["application/problem+json"].schema
