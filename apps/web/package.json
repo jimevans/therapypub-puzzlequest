@@ -1,6 +1,6 @@
 {
   "name": "@questoffscreen/web",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "The Quest Offscreen website, built with React on the public API",
   "private": true,
   "type": "module",
