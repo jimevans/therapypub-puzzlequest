@@ -10,25 +10,26 @@ export const MINIMUM_PASSWORD_LENGTH = 8;
 export const MAXIMUM_PASSWORD_BYTES = 72;
 
 /** The one message for every failed sign-in. */
-export const INCORRECT_CREDENTIALS_MESSAGE = "Incorrect user name or password";
+export const INCORRECT_CREDENTIALS_MESSAGE =
+  "Incorrect user name, email address or password";
 
-// A hash of a password no one has, compared against when the user name is
+// A hash of a password no one has, compared against when the account is
 // unknown, so a failed sign-in takes about as long either way.
 let dummyPasswordHash: Promise<string> | undefined;
 
 /**
- * Authenticates a user. A failed sign-in gives the same message, and takes
- * about the same time, whether or not the user name exists, so it doesn't
- * reveal which user names do.
- * @param userName the user name to authenticate
+ * Authenticates a user, named by user name or email address. A failed
+ * sign-in gives the same message, and takes about the same time, whether or
+ * not the account exists, so it doesn't reveal which do.
+ * @param identifier the user name or email address of the account
  * @param password the password to authenticate
  * @returns a result containing the user
  */
 export async function authenticate(
-  userName: string,
+  identifier: string,
   password: string
 ): Promise<ServiceResult<UserService.User>> {
-  const userResponse = await UserService.getUserByUserName(userName);
+  const userResponse = await UserService.getUserBySignInName(identifier);
   const passwordHash =
     userResponse.status === "success"
       ? userResponse.data.password

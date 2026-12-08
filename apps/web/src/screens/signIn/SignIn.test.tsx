@@ -25,7 +25,7 @@ function apiAnswers(answer: unknown) {
 }
 
 async function fillIn() {
-  await userEvent.type(screen.getByLabelText("User name"), "player");
+  await userEvent.type(screen.getByLabelText("User name or email"), "player");
   await userEvent.type(screen.getByLabelText("Password"), "secret words");
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 }
@@ -65,13 +65,18 @@ describe("SignIn", () => {
   });
 
   it("says why the API refused, and stays", async () => {
-    apiAnswers(refusal("sign-in-failed", "Incorrect user name or password"));
+    apiAnswers(
+      refusal(
+        "sign-in-failed",
+        "Incorrect user name, email address or password"
+      )
+    );
     show();
 
     await fillIn();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Incorrect user name or password"
+      "Incorrect user name, email address or password"
     );
     expect(assign).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
@@ -94,9 +99,11 @@ describe("SignIn", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByText("Enter your user name")).toBeVisible();
+    expect(
+      await screen.findByText("Enter your user name or email address")
+    ).toBeVisible();
     expect(screen.getByText("Enter your password")).toBeVisible();
-    expect(screen.getByLabelText("User name")).toHaveFocus();
+    expect(screen.getByLabelText("User name or email")).toHaveFocus();
     expect(post).not.toHaveBeenCalled();
   });
 

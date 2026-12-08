@@ -3,8 +3,20 @@ import { roleSchema } from "./enums.js";
 import { displayName, newName, phoneNumber, requiredText } from "./common.js";
 
 /** POST /api/v1/sessions */
+/**
+ * A new user's name. Besides a name's rules, it can't contain "@", so it
+ * can't be taken for an email address: signing in accepts either.
+ */
+const newUserName = newName.refine(
+  (name) => !name.includes("@"),
+  'Must not contain "@"'
+);
+
 export const loginBody = z.object({
-  userName: z.string().trim().toLowerCase().min(1, "Required"),
+  userName: z.string().trim().toLowerCase().min(1, "Required").meta({
+    description:
+      'The user name or email address of the account. Text containing "@" is taken as an email address, since user names can\'t contain it.',
+  }),
   password: requiredText,
   /**
    * "web" (the default) keeps the session in a cookie; "native", for an app,
@@ -19,7 +31,7 @@ export type LoginBody = z.infer<typeof loginBody>;
  * its rules live in one place.
  */
 export const createUserBody = z.object({
-  userName: newName,
+  userName: newUserName,
   displayName: displayName.default(""),
   email: z.email("Enter a valid email address"),
   phone: phoneNumber.default(""),

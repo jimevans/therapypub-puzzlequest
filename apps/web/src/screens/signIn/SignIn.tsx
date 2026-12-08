@@ -44,9 +44,9 @@ export function SignIn() {
         <FormTextField
           control={control}
           name="userName"
-          rules={{ required: "Enter your user name" }}
+          rules={{ required: "Enter your user name or email address" }}
           id="user-name"
-          label="User name"
+          label="User name or email"
           autoComplete="username"
           inputProps={{
             autoCapitalize: "none",

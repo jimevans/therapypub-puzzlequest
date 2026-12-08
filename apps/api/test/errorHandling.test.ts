@@ -11,6 +11,22 @@ vi.mock("../src/services/authentication.service.js", async (importOriginal) => {
   return { ...original, authenticate: vi.fn() };
 });
 
+// The sign-in rate limit looks up the account named, before the handler;
+// there's no database here, so it finds none.
+vi.mock("../src/services/user.service.js", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("../src/services/user.service.js")>();
+  return {
+    ...original,
+    getUserBySignInName: vi.fn(async () => ({
+      status: "error" as const,
+      statusCode: 404,
+      reason: "not-found" as const,
+      message: "No user found",
+    })),
+  };
+});
+
 const AuthenticationService =
   await import("../src/services/authentication.service.js");
 const { createApp } = await import("../src/createApp.js");

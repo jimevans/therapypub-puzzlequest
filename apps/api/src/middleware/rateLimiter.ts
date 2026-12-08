@@ -5,6 +5,7 @@ import {
 } from "express-rate-limit";
 import { Problems, sendProblem } from "../api/problems.js";
 import { log } from "../logger.js";
+import * as UserService from "../services/user.service.js";
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
@@ -23,16 +24,25 @@ const handler: RateLimitExceededEventHandler = (req, res) => {
 };
 
 /**
- * Limits failed sign-in attempts for one user name from one network
- * address. Players at a venue share an address, so this is per user name:
- * one player's mistakes don't lock out the others.
+ * Limits failed sign-in attempts at one account from one network address.
+ * Players at a venue share an address, so this is per account: one player's
+ * mistakes don't lock out the others. An account can be named by user name
+ * or email address, and both count together, so switching between them
+ * gains no extra tries; text naming no account counts by itself.
  */
 export const loginRateLimiter = rateLimit({
   windowMs: FIFTEEN_MINUTES,
   limit: 10,
   skipSuccessfulRequests: true,
-  keyGenerator: (req) =>
-    `${ipKeyGenerator(req.ip ?? "")}:${String(req.body?.userName ?? "").toLowerCase()}`,
+  keyGenerator: async (req) => {
+    const typed = String(req.body?.userName ?? "")
+      .trim()
+      .toLowerCase();
+    const found = await UserService.getUserBySignInName(typed);
+    const account =
+      found.status === "success" ? `user:${found.data.id}` : `name:${typed}`;
+    return `${ipKeyGenerator(req.ip ?? "")}:${account}`;
+  },
   standardHeaders: "draft-8",
   legacyHeaders: false,
   handler,
