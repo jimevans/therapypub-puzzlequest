@@ -540,6 +540,114 @@ describe("a stop's card word", () => {
   });
 });
 
+describe("a stop that activates itself", () => {
+  const settings = async () =>
+    bodyOf(await as("admin", "get", "/quests/quest")).entries[0].puzzles.map(
+      (puzzle: { activatesItself: boolean }) => puzzle.activatesItself
+    );
+  const allActivateThemselves = () =>
+    as("admin", "patch", "/quests/quest").send({
+      puzzles: ["first", "second", "third"].map((puzzleName) => ({
+        puzzleName,
+        activatesItself: true,
+      })),
+    });
+
+  it("is set, kept when left out, and cleared", async () => {
+    expect(await settings()).toEqual([false, false, false]);
+
+    const set = await as("admin", "patch", "/quests/quest").send({
+      puzzles: [
+        { puzzleName: "first", activatesItself: true },
+        { puzzleName: "second" },
+        { puzzleName: "third", activatesItself: true },
+      ],
+    });
+    expect(set.status).toBe(200);
+    expect(await settings()).toEqual([true, false, true]);
+
+    await as("admin", "patch", "/quests/quest").send({
+      puzzles: [
+        { puzzleName: "first" },
+        { puzzleName: "second" },
+        { puzzleName: "third", activatesItself: false },
+      ],
+    });
+    expect(await settings()).toEqual([true, false, false]);
+  });
+
+  it("is in progress for the player as soon as it's reached, with no code", async () => {
+    await allActivateThemselves();
+    const player = await assigneeIdsOf("player");
+    await as("admin", "post", "/quests/quest/start");
+
+    const started = bodyOf(await as("player", "get", "/quests/quest"));
+    expect(started.entries[0].puzzles).toEqual([
+      expect.objectContaining({ puzzleName: "first", status: "inProgress" }),
+    ]);
+    // Players aren't told how a stop activates; only that it's in progress.
+    expect(started.entries[0].puzzles[0]).not.toHaveProperty("activatesItself");
+
+    await QuestService.finishPuzzle("quest", "first", player, "first");
+    const next = bodyOf(await as("player", "get", "/quests/quest"));
+    expect(
+      next.entries[0].puzzles.map((puzzle: { status: string }) => puzzle.status)
+    ).toEqual(["completed", "inProgress"]);
+  });
+
+  it("can't be activated with a code", async () => {
+    await allActivateThemselves();
+    await as("admin", "post", "/quests/quest/start");
+
+    const response = await as(
+      "player",
+      "post",
+      "/quests/quest/puzzles/first/activation"
+    ).send({ activationCode: "code-1" });
+
+    expect(response.status).toBe(409);
+    expect(bodyOf(response)).toMatchObject({
+      type: "/problems/wrong-state",
+      detail: "Puzzle first in quest quest is not awaiting activation",
+    });
+  });
+
+  it("is kept by a copy of the quest", async () => {
+    await as("admin", "patch", "/quests/quest").send({
+      puzzles: [
+        { puzzleName: "first", activatesItself: true },
+        { puzzleName: "second" },
+        { puzzleName: "third" },
+      ],
+    });
+
+    const copy = bodyOf(
+      await as("admin", "post", "/quests/quest/copies").send({
+        questName: "copy",
+        entrants: [{ kind: "player", name: "other" }],
+      })
+    );
+
+    expect(
+      copy.entries[0].puzzles.map(
+        (puzzle: { activatesItself: boolean }) => puzzle.activatesItself
+      )
+    ).toEqual([true, false, false]);
+  });
+
+  it("has no activation card, so a quest of only such stops has none", async () => {
+    await allActivateThemselves();
+
+    const response = await as("admin", "get", "/quests/quest/qr-cards");
+
+    expect(response.status).toBe(404);
+    expect(bodyOf(response)).toMatchObject({
+      type: "/problems/not-found",
+      detail: "Every stop in this quest activates itself, so it has no cards",
+    });
+  });
+});
+
 describe("running a quest", () => {
   it("starts it, answering with it", async () => {
     const response = await as("admin", "post", "/quests/quest/start");

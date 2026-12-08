@@ -117,6 +117,41 @@ const UNREACHED = {
 } as const;
 
 /**
+ * Reaches a puzzle: it becomes available to activate, or, if it activates
+ * itself, in progress at once.
+ * @param puzzle the puzzle reached
+ * @param now the current time
+ * @returns the change to the puzzle, and the events it makes
+ */
+function reach(
+  puzzle: PuzzleState,
+  now: Date
+): { change: Partial<PuzzleState>; events: QuestEvent[] } {
+  const started: QuestEvent = {
+    type: "PuzzleStarted",
+    puzzleName: puzzle.puzzleName,
+    at: now,
+  };
+  if (!puzzle.activatesItself) {
+    return {
+      change: { status: QuestPuzzleStatus.AWAITING_ACTIVATION, startTime: now },
+      events: [started],
+    };
+  }
+  return {
+    change: {
+      status: QuestPuzzleStatus.IN_PROGRESS,
+      startTime: now,
+      activationTime: now,
+    },
+    events: [
+      started,
+      { type: "PuzzleActivated", puzzleName: puzzle.puzzleName, at: now },
+    ],
+  };
+}
+
+/**
  * Checks that an administrator can rescue the players on a quest: it must
  * have started. Unlike the players' actions, rescues work while the quest
  * is paused, which is when an administrator fixes a problem.
@@ -130,7 +165,8 @@ function checkStarted(state: QuestState): QuestErrorCode | undefined {
 }
 
 /**
- * Starts a quest, making its first puzzle available to activate.
+ * Starts a quest, making its first puzzle available to activate, or in
+ * progress if it activates itself.
  * @param state the quest
  * @param now the current time
  * @returns the outcome
@@ -145,12 +181,11 @@ export function start(state: QuestState, now: Date): TransitionResult {
   if (state.puzzles.length === 0) {
     return fail("NO_PUZZLES");
   }
-  const changes = new Map([
-    [0, { status: QuestPuzzleStatus.AWAITING_ACTIVATION, startTime: now }],
-  ]);
+  const first = reach(state.puzzles[0], now);
+  const changes = new Map([[0, first.change]]);
   return succeed(withPuzzleChanges(state, changes, QuestStatus.IN_PROGRESS), [
     { type: "QuestStarted", at: now },
-    { type: "PuzzleStarted", puzzleName: state.puzzles[0].puzzleName, at: now },
+    ...first.events,
   ]);
 }
 
@@ -205,8 +240,8 @@ export function activatePuzzle(
 
 /**
  * Checks a guess at a puzzle's solution. A correct guess completes the
- * puzzle and makes the next one available to activate, or completes the
- * quest after its last puzzle.
+ * puzzle and reaches the next one (available to activate, or in progress if
+ * it activates itself), or completes the quest after its last puzzle.
  * @param state the quest
  * @param puzzleName the name of the puzzle
  * @param guess the players' guess
@@ -244,15 +279,9 @@ export function submitSolution(
   const events: QuestEvent[] = [{ type: "PuzzleSolved", puzzleName, at: now }];
   const next = state.puzzles[index + 1];
   if (next) {
-    changes.set(index + 1, {
-      status: QuestPuzzleStatus.AWAITING_ACTIVATION,
-      startTime: now,
-    });
-    events.push({
-      type: "PuzzleStarted",
-      puzzleName: next.puzzleName,
-      at: now,
-    });
+    const reached = reach(next, now);
+    changes.set(index + 1, reached.change);
+    events.push(...reached.events);
     return succeed(withPuzzleChanges(state, changes), events);
   }
   events.push({ type: "QuestCompleted", at: now });
@@ -369,8 +398,9 @@ export function resume(state: QuestState, now: Date): TransitionResult {
 
 /**
  * Completes a puzzle the players are stuck on, without a solution or a
- * penalty, as an administrator does; the next puzzle becomes available to
- * activate, or the quest is complete. The puzzle is marked as skipped, and
+ * penalty, as an administrator does; the next puzzle is reached (available
+ * to activate, or in progress if it activates itself), or the quest is
+ * complete. The puzzle is marked as skipped, and
  * its time so far still counts.
  * @param state the quest
  * @param puzzleName the name of the puzzle
@@ -405,15 +435,9 @@ export function skipPuzzle(
   const events: QuestEvent[] = [{ type: "PuzzleSkipped", puzzleName, at: now }];
   const next = state.puzzles[index + 1];
   if (next) {
-    changes.set(index + 1, {
-      status: QuestPuzzleStatus.AWAITING_ACTIVATION,
-      startTime: now,
-    });
-    events.push({
-      type: "PuzzleStarted",
-      puzzleName: next.puzzleName,
-      at: now,
-    });
+    const reached = reach(next, now);
+    changes.set(index + 1, reached.change);
+    events.push(...reached.events);
     return succeed(withPuzzleChanges(state, changes), events);
   }
   events.push({ type: "QuestCompleted", at: now });

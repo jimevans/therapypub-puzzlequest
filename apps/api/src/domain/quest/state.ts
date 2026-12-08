@@ -29,6 +29,11 @@ export interface PuzzleState {
   readonly nextHintToDisplay: number;
   /** The code that activates this puzzle in this quest. */
   readonly activationCode: string;
+  /**
+   * True if the stop activates itself as soon as the players reach it, with
+   * no code to find. Its clock runs from then, as any stop's does.
+   */
+  readonly activatesItself?: boolean | null;
   /** When the puzzle became available to activate. */
   readonly startTime?: Date | null;
   /** When the puzzle was activated. */

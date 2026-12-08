@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, messageOf } from "../../../api";
 import { fieldErrorsOf } from "../../../fieldErrors";
@@ -41,6 +41,9 @@ function EditorForm({ quest }: { quest?: Quest }) {
     control,
     name: "stops",
   });
+  // Re-renders as the stops' settings change, so each stop shows what its
+  // own setting means.
+  const stopValues = useWatch({ control, name: "stops" });
   const completed = isCompleted(quest);
   const fixed = completed ? fields.length : reachedCount(quest);
 
@@ -147,6 +150,8 @@ function EditorForm({ quest }: { quest?: Quest }) {
               className={styles.stopList}
               renderItem={(field, index, handle) => {
                 const isFixed = index < fixed;
+                const activatesItself =
+                  stopValues[index]?.activatesItself ?? false;
                 return (
                   <div
                     className={styles.stop}
@@ -163,17 +168,30 @@ function EditorForm({ quest }: { quest?: Quest }) {
                         {field.displayName}
                       </Link>
                       <span className={styles.secondaryText}>
-                        {field.activationCode ?? "Code assigned when saved"}
+                        {activatesItself
+                          ? "No code: starts when the players reach it"
+                          : (field.activationCode ??
+                            "Code assigned when saved")}
                       </span>
-                      <label className={styles.cardWord}>
-                        <span>Card word</span>
+                      <label className={styles.activatesItself}>
                         <input
-                          {...register(`stops.${index}.cardWord`)}
-                          aria-label={`Card word for ${field.displayName}`}
-                          maxLength={40}
-                          autoComplete="off"
-                        />
+                          type="checkbox"
+                          {...register(`stops.${index}.activatesItself`)}
+                          aria-label={`${field.displayName} starts without a code`}
+                        />{" "}
+                        Starts without a code
                       </label>
+                      {!activatesItself && (
+                        <label className={styles.cardWord}>
+                          <span>Card word</span>
+                          <input
+                            {...register(`stops.${index}.cardWord`)}
+                            aria-label={`Card word for ${field.displayName}`}
+                            maxLength={40}
+                            autoComplete="off"
+                          />
+                        </label>
+                      )}
                     </span>
                     {!isFixed && (
                       <span className={styles.stopActions}>
@@ -235,6 +253,7 @@ function EditorForm({ quest }: { quest?: Quest }) {
               puzzleName: puzzle.puzzleName,
               displayName: puzzle.displayName,
               cardWord: "",
+              activatesItself: false,
             }))
           );
           setPicking(false);

@@ -30,6 +30,9 @@ interface StopsTableProps {
   onReset?: (puzzle: QuestPuzzle) => void;
 }
 
+/** What the code column says for a stop that activates itself. */
+const NO_CODE = "None: starts when reached";
+
 /** A puzzle's name as the quest shows it. */
 export function puzzleLabel(puzzle: QuestPuzzle): string {
   return puzzle.displayName ?? puzzle.puzzleName;
@@ -83,19 +86,23 @@ export function StopsTable({
                   </Link>
                   {/* A phone has no room for the code's own column. */}
                   <span className={styles.phoneCode} aria-hidden="true">
-                    {puzzle.activationCode}
+                    {puzzle.activatesItself ? NO_CODE : puzzle.activationCode}
                   </span>
                 </td>
                 <td>{puzzle.statusDescription}</td>
                 <td className={`${adminStyles.secondary} ${styles.code}`}>
-                  {/* Shortened on screen, but whole to copy or hear; the QR
-                      code's dialog shows all of it. */}
-                  <span
-                    className={styles.shortCode}
-                    title={puzzle.activationCode}
-                  >
-                    {puzzle.activationCode}
-                  </span>
+                  {puzzle.activatesItself ? (
+                    NO_CODE
+                  ) : (
+                    // Shortened on screen, but whole to copy or hear; the QR
+                    // code's dialog shows all of it.
+                    <span
+                      className={styles.shortCode}
+                      title={puzzle.activationCode}
+                    >
+                      {puzzle.activationCode}
+                    </span>
+                  )}
                 </td>
                 <td className={adminStyles.secondary}>
                   {puzzle.hints
@@ -111,19 +118,21 @@ export function StopsTable({
                 </td>
                 <td className={adminStyles.secondary}>{puzzle.solutionText}</td>
                 <td className={adminStyles.rowActions}>
-                  <Button
-                    aria-label={`QR code for ${label}`}
-                    onPress={() =>
-                      setShown({
-                        number: index + 1,
-                        puzzleName: puzzle.puzzleName,
-                        label,
-                        activationCode: puzzle.activationCode ?? "",
-                      })
-                    }
-                  >
-                    QR code
-                  </Button>
+                  {!puzzle.activatesItself && (
+                    <Button
+                      aria-label={`QR code for ${label}`}
+                      onPress={() =>
+                        setShown({
+                          number: index + 1,
+                          puzzleName: puzzle.puzzleName,
+                          label,
+                          activationCode: puzzle.activationCode ?? "",
+                        })
+                      }
+                    >
+                      QR code
+                    </Button>
+                  )}
                   {canSkip && onSkip && (
                     <Button
                       aria-label={`Skip ${label}`}

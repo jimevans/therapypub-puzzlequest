@@ -199,8 +199,8 @@ describe("creating a quest", () => {
         visibility: "public",
         entrants: [{ kind: "team", name: "reds" }],
         puzzles: [
-          { puzzleName: "lantern", cardWord: "" },
-          { puzzleName: "riddle", cardWord: "" },
+          { puzzleName: "lantern", cardWord: "", activatesItself: false },
+          { puzzleName: "riddle", cardWord: "", activatesItself: false },
         ],
       },
     });
@@ -274,8 +274,8 @@ describe("editing a quest", () => {
         visibility: "public",
         entrants: [{ kind: "team", name: "reds" }],
         puzzles: [
-          { puzzleName: "finale", cardWord: "" },
-          { puzzleName: "cipher", cardWord: "" },
+          { puzzleName: "finale", cardWord: "", activatesItself: false },
+          { puzzleName: "cipher", cardWord: "", activatesItself: false },
         ],
       },
     });
@@ -310,8 +310,54 @@ describe("editing a quest", () => {
       body: {
         puzzles: [
           { puzzleName: "riddle", cardWord: "SHOW" },
-          { puzzleName: "cipher", cardWord: "" },
+          { puzzleName: "cipher", cardWord: "", activatesItself: false },
           { puzzleName: "finale", cardWord: "OFFSCREEN" },
+        ],
+      },
+    });
+  });
+
+  it("sets which stops start without a code, which then have no card word", async () => {
+    const user = userEvent.setup();
+    apiWith({
+      ...QUEST,
+      puzzles: [
+        { ...stop("riddle"), activatesItself: true },
+        stop("cipher"),
+        stop("finale"),
+      ],
+    });
+    const patch = vi
+      .spyOn(api, "PATCH")
+      .mockResolvedValue(ok(asStored(QUEST)) as never);
+    show("/quest/trail/edit");
+
+    const riddle = await screen.findByLabelText(
+      "The riddle starts without a code"
+    );
+    expect(riddle).toBeChecked();
+    expect(
+      screen.getAllByText("No code: starts when the players reach it")
+    ).toHaveLength(1);
+    expect(
+      screen.queryByLabelText("Card word for The riddle")
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("The finale starts without a code"));
+    expect(
+      screen.queryByLabelText("Card word for The finale")
+    ).not.toBeInTheDocument();
+    await user.click(riddle);
+    expect(screen.getByLabelText("Card word for The riddle")).toBeVisible();
+    expect(screen.getByText("riddle-code")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(patch).toHaveBeenCalled());
+    expect(patch.mock.calls[0]![1]).toMatchObject({
+      body: {
+        puzzles: [
+          { puzzleName: "riddle", activatesItself: false },
+          { puzzleName: "cipher", activatesItself: false },
+          { puzzleName: "finale", activatesItself: true },
         ],
       },
     });

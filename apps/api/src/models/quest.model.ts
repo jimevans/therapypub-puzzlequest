@@ -35,6 +35,15 @@ const questPuzzleSchema = new Schema({
   cardWord: {
     type: String,
   },
+  /**
+   * True if the stop activates itself as soon as the players reach it, with
+   * no code to find; it has no QR card. Unset, as on stops made before
+   * 1.8.0, means false.
+   */
+  activatesItself: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 /** An entry's progress on one of the quest's puzzles. */

@@ -34,6 +34,11 @@ export interface StopValues {
    * for none.
    */
   cardWord: string;
+  /**
+   * Whether the stop starts as soon as the players reach it, with no code to
+   * find; it then has no QR card.
+   */
+  activatesItself: boolean;
 }
 
 /** What the quest editor asks. */
@@ -78,6 +83,7 @@ export function formValuesOf(quest?: Quest): QuestFormValues {
         displayName: puzzle.displayName ?? puzzle.puzzleName,
         activationCode: puzzle.activationCode,
         cardWord: puzzle.cardWord ?? "",
+        activatesItself: puzzle.activatesItself ?? false,
       })) ?? [],
   };
 }
@@ -146,7 +152,8 @@ export function formFieldOf(field: string): keyof QuestFormValues {
 
 /**
  * Saves a quest. Activation codes aren't sent, so each stop keeps its own and a
- * new one gets one. Card words are always sent: an empty one removes it.
+ * new one gets one. Card words are always sent: an empty one removes it. So is
+ * whether each stop activates itself.
  * @param values what the editor holds
  * @param existing the quest as stored, when editing one
  * @returns the quest's name
@@ -156,10 +163,13 @@ export async function saveQuest(
   existing: Quest | undefined
 ): Promise<string> {
   const entrants = values.entrants.map(({ kind, name }) => ({ kind, name }));
-  const puzzles = values.stops.map(({ puzzleName, cardWord }) => ({
-    puzzleName,
-    cardWord: cardWord.trim(),
-  }));
+  const puzzles = values.stops.map(
+    ({ puzzleName, cardWord, activatesItself }) => ({
+      puzzleName,
+      cardWord: cardWord.trim(),
+      activatesItself,
+    })
+  );
   const visibility = values.isPrivate ? "private" : "public";
   if (existing) {
     dataOrThrow(

@@ -15,6 +15,16 @@ description at `/api/v1/openapi.json`.
   old label, until their next update.
 - A new user name can't contain "@", so it can't be taken for an email
   address.
+- A stop can start without a code: the players go straight from the stop
+  before to its puzzle. Clocks and standings count it as any other stop. The
+  apps need no update for it.
+
+### Administrators
+
+- Each stop in the quest editor can be set to "Starts without a code". Such
+  a stop has no card word, the console shows it as having no code and offers
+  no QR code for it, and the QR cards leave it out. A quest whose every stop
+  starts without a code has no cards to print.
 
 ### The API
 
@@ -24,6 +34,12 @@ description at `/api/v1/openapi.json`.
 - `POST /users` refuses a user name containing "@" (`Must not contain "@"`).
 - The `sign-in-failed` problem's title is now "Incorrect user name, email
   address or password".
+- A quest's stops have `activatesItself` (administrators only; set it in
+  `POST /quests` and `PATCH /quests/{questName}`, kept by copies). Such a stop
+  is `inProgress` as soon as it's reached, with `activationTime` equal to its
+  `startTime`, and sends `puzzleActivated` with `puzzleStarted`; activating it
+  with a code is a `wrong-state` problem. `GET /quests/{questName}/qr-cards`
+  leaves such stops out, and is `not-found` when every stop is one.
 
 ## 1.7.0 — 2026-12-06
 

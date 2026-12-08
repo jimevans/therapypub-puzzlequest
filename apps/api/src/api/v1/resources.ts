@@ -367,6 +367,10 @@ const questPuzzleSchema = z
       description:
         "The word or phrase on the stop's QR card; null if it has none. Only for administrators: absent for players.",
     }),
+    activatesItself: z.boolean().optional().meta({
+      description:
+        "True if the stop activates itself when the entry reaches it, with no code to find; it has no QR card. Only for administrators: players see the stop in progress once reached.",
+    }),
     activationTime: time.nullable().meta({
       description: "When the entry activated the stop; null until it has.",
     }),
@@ -418,6 +422,7 @@ function toQuestPuzzleResource(
       ? {
           activationCode: puzzle.activationCode,
           cardWord: puzzle.cardWord || null,
+          activatesItself: puzzle.activatesItself,
         }
       : {}),
     activationTime: timeOrNull(puzzle.activationTime),

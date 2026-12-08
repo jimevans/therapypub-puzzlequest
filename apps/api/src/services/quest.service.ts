@@ -78,6 +78,7 @@ export type QuestPuzzleProperties = Pick<
       | "skipped"
       | "penaltyFreeHints"
       | "cardWord"
+      | "activatesItself"
     >
   >;
 
@@ -196,6 +197,7 @@ function createStop(puzzleId: Types.ObjectId): {
   puzzleId: Types.ObjectId;
   activationCode: string;
   cardWord?: string;
+  activatesItself?: boolean;
 } {
   return { puzzleId, activationCode: randomUUID().replaceAll("-", "") };
 }
@@ -263,6 +265,9 @@ export class QuestPuzzle {
   /** The word or phrase printed on the stop's QR card, if it has one. */
   cardWord?: string;
 
+  /** True if the stop activates itself when reached, with no code to find. */
+  activatesItself: boolean;
+
   /**
    * Gets or sets the time when the puzzle is available for activation.
    */
@@ -301,6 +306,7 @@ export class QuestPuzzle {
     if (puzzleDefinition.cardWord) {
       this.cardWord = puzzleDefinition.cardWord;
     }
+    this.activatesItself = puzzleDefinition.activatesItself ?? false;
     this.startTime = puzzleDefinition.startTime;
     this.endTime = puzzleDefinition.endTime;
     this.activationTime = puzzleDefinition.activationTime;
@@ -491,6 +497,7 @@ export class Quest {
           status: puzzle.status as QuestPuzzleStatus,
           nextHintToDisplay: puzzle.nextHintToDisplay,
           activationCode: puzzle.activationCode,
+          activatesItself: puzzle.activatesItself,
           startTime: puzzle.startTime,
           activationTime: puzzle.activationTime,
           endTime: puzzle.endTime,
@@ -548,12 +555,14 @@ export interface QuestDefinition {
    * The puzzles in the quest, in order. An activation code may be given to
    * set or change a puzzle's code; otherwise one is generated. A card word
    * sets the word on the stop's QR card; an empty one removes it, and leaving
-   * it out keeps it as it is.
+   * it out keeps it as it is. activatesItself sets whether the stop activates
+   * itself when reached; left out, it stays as it is (false for a new stop).
    */
   puzzles?: {
     puzzleName: string;
     activationCode?: string;
     cardWord?: string;
+    activatesItself?: boolean;
   }[];
 }
 
@@ -1645,11 +1654,12 @@ export async function createQuest(
     }
     stops.push(
       ...questDefinition.puzzles.map(
-        ({ puzzleName, activationCode, cardWord }) => ({
+        ({ puzzleName, activationCode, cardWord, activatesItself }) => ({
           ...createStop(puzzleIdOf(ids, puzzleName)),
           // A code given for the puzzle replaces the generated one.
           ...(activationCode ? { activationCode } : {}),
           ...(cardWord ? { cardWord } : {}),
+          ...(activatesItself ? { activatesItself } : {}),
         })
       )
     );
@@ -1737,10 +1747,11 @@ export async function copyQuest(
     return taken;
   }
   const stops = original.puzzles.map(
-    ({ puzzleId, activationCode, cardWord }) => ({
+    ({ puzzleId, activationCode, cardWord, activatesItself }) => ({
       ...createStop(puzzleId),
       ...(copy.keepActivationCodes ? { activationCode } : {}),
       ...(cardWord ? { cardWord } : {}),
+      ...(activatesItself ? { activatesItself } : {}),
     })
   );
   const quest = new QuestModel({
@@ -1943,6 +1954,9 @@ export async function updateQuest(
               delete puzzle.cardWord;
             }
           }
+          if (puzzleDefinition.activatesItself !== undefined) {
+            puzzle.activatesItself = puzzleDefinition.activatesItself;
+          }
           return puzzle;
         })
       );
@@ -2112,6 +2126,7 @@ function toQuestState(
           QuestPuzzleStatus.UNAVAILABLE) as QuestPuzzleStatus,
         nextHintToDisplay: puzzle?.nextHintToDisplay ?? 0,
         activationCode: stop.activationCode,
+        activatesItself: stop.activatesItself ?? false,
         startTime: puzzle?.startTime,
         activationTime: puzzle?.activationTime,
         endTime: puzzle?.endTime,

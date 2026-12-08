@@ -295,6 +295,45 @@ describe("the quest console", () => {
     ).toHaveAttribute("href", "/api/v1/quests/trail/qr-cards");
   });
 
+  it("shows a stop that starts without a code as having none, with no QR code", async () => {
+    apiQuest({
+      ...RUNNING,
+      puzzles: [
+        RUNNING.puzzles[0],
+        RUNNING.puzzles[1],
+        { ...RUNNING.puzzles[2], activatesItself: true },
+      ],
+    });
+    show();
+
+    const rows = within(await screen.findByRole("table")).getAllByRole("row");
+    expect(rows[3]).toHaveTextContent("None: starts when reached");
+    expect(rows[3]).not.toHaveTextContent("FINALE1");
+    expect(
+      within(rows[3]!).queryByRole("button", { name: "QR code for The finale" })
+    ).not.toBeInTheDocument();
+    // The other stops still have cards to print.
+    expect(
+      screen.getByRole("link", { name: "QR cards to print (PDF)" })
+    ).toBeVisible();
+  });
+
+  it("offers no QR cards when every stop starts without a code", async () => {
+    apiQuest({
+      ...RUNNING,
+      puzzles: RUNNING.puzzles.map((puzzle) => ({
+        ...puzzle,
+        activatesItself: true,
+      })),
+    });
+    show();
+
+    await screen.findByRole("table");
+    expect(
+      screen.queryByRole("link", { name: "QR cards to print (PDF)" })
+    ).not.toBeInTheDocument();
+  });
+
   it("puts the share links after the stops and before the activity", async () => {
     apiQuest(RUNNING);
     show();

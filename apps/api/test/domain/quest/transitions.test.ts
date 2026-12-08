@@ -786,3 +786,123 @@ describe("a whole quest", () => {
     ]);
   });
 });
+
+describe("a stop that activates itself", () => {
+  const selfActivating = { activatesItself: true };
+
+  it("is in progress from the start when it's the first stop", () => {
+    const state = quest(QuestStatus.NOT_STARTED, [
+      puzzle("first", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+      puzzle("second", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+    ]);
+
+    const result = expectSuccess(start(state, NOW));
+
+    expect(result.state.puzzles[0]).toMatchObject({
+      status: QuestPuzzleStatus.IN_PROGRESS,
+      startTime: NOW,
+      activationTime: NOW,
+    });
+    expect(result.state.puzzles[1].status).toBe(QuestPuzzleStatus.UNAVAILABLE);
+    expect(result.events).toEqual([
+      { type: "QuestStarted", at: NOW },
+      { type: "PuzzleStarted", puzzleName: "first", at: NOW },
+      { type: "PuzzleActivated", puzzleName: "first", at: NOW },
+    ]);
+  });
+
+  it("is in progress as soon as the stop before it is solved", () => {
+    const state = quest(QuestStatus.IN_PROGRESS, [
+      puzzle("first", QuestPuzzleStatus.IN_PROGRESS, { startTime: EARLIER }),
+      puzzle("second", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+    ]);
+
+    const result = expectSuccess(
+      submitSolution(state, "first", "red fox", rules, NOW)
+    );
+
+    expect(result.state.puzzles[1]).toMatchObject({
+      status: QuestPuzzleStatus.IN_PROGRESS,
+      startTime: NOW,
+      activationTime: NOW,
+    });
+    expect(result.events).toEqual([
+      { type: "PuzzleSolved", puzzleName: "first", at: NOW },
+      { type: "PuzzleStarted", puzzleName: "second", at: NOW },
+      { type: "PuzzleActivated", puzzleName: "second", at: NOW },
+    ]);
+  });
+
+  it("is in progress as soon as the stop before it is skipped", () => {
+    const state = quest(QuestStatus.IN_PROGRESS, [
+      puzzle("first", QuestPuzzleStatus.AWAITING_ACTIVATION, {
+        startTime: EARLIER,
+      }),
+      puzzle("second", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+    ]);
+
+    const result = expectSuccess(skipPuzzle(state, "first", NOW));
+
+    expect(result.state.puzzles[1]).toMatchObject({
+      status: QuestPuzzleStatus.IN_PROGRESS,
+      startTime: NOW,
+      activationTime: NOW,
+    });
+    expect(result.events).toEqual([
+      { type: "PuzzleSkipped", puzzleName: "first", at: NOW },
+      { type: "PuzzleStarted", puzzleName: "second", at: NOW },
+      { type: "PuzzleActivated", puzzleName: "second", at: NOW },
+    ]);
+  });
+
+  it("can't be activated with a code, being in progress already", () => {
+    const state = expectSuccess(
+      start(
+        quest(QuestStatus.NOT_STARTED, [
+          puzzle("first", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+        ]),
+        NOW
+      )
+    ).state;
+
+    expect(activatePuzzle(state, "first", "first-code", NOW)).toEqual({
+      ok: false,
+      error: "PUZZLE_NOT_AWAITING_ACTIVATION",
+    });
+  });
+
+  it("doesn't change a stop with a code after it, which still waits for its code", () => {
+    const state = quest(QuestStatus.NOT_STARTED, [
+      puzzle("first", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+      puzzle("second", QuestPuzzleStatus.UNAVAILABLE),
+    ]);
+
+    const started = expectSuccess(start(state, NOW)).state;
+    const solved = expectSuccess(
+      submitSolution(started, "first", "red fox", rules, NOW)
+    ).state;
+
+    expect(solved.puzzles[1]).toMatchObject({
+      status: QuestPuzzleStatus.AWAITING_ACTIVATION,
+      startTime: NOW,
+    });
+    expect(solved.puzzles[1].activationTime).toBeUndefined();
+  });
+
+  it("plays a quest of such stops from start to completion with no codes", () => {
+    let state = quest(QuestStatus.NOT_STARTED, [
+      puzzle("first", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+      puzzle("second", QuestPuzzleStatus.UNAVAILABLE, selfActivating),
+    ]);
+    const steps: ((s: QuestState) => TransitionResult)[] = [
+      (s) => start(s, NOW),
+      (s) => submitSolution(s, "first", "red fox", rules, NOW),
+      (s) => submitSolution(s, "second", "fox, red", rules, NOW),
+    ];
+    for (const step of steps) {
+      state = expectSuccess(step(state)).state;
+    }
+
+    expect(state.status).toBe(QuestStatus.COMPLETED);
+  });
+});
