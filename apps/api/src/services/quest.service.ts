@@ -1001,12 +1001,18 @@ async function findEntrants(
     if (entrant.kind === "user") {
       const user = await UserModel.findOne(
         { userName: entrant.name },
-        { _id: 1 }
+        { _id: 1, userName: 1 }
       ).lean();
       if (!user) {
         return invalid(`No user with name ${entrant.name} found`);
       }
-      found.push({ ...entrant, id: user._id, playerIds: [user._id] });
+      // Named as kept, in lower case, whatever case it was given in.
+      found.push({
+        ...entrant,
+        name: user.userName,
+        id: user._id,
+        playerIds: [user._id],
+      });
     } else {
       const team = await TeamModel.findOne(
         { teamName: entrant.name },

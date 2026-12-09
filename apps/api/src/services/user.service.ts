@@ -158,11 +158,11 @@ export class User {
   /**
    * Gets a value indicating whether the current user has the specified user
    * name.
-   * @param userName the user name to check
+   * @param userName the user name to check, in any case
    * @returns true if the user has the specified user name; otherwise, false
    */
   isCurrentUser(userName: string): boolean {
-    return userName === this.userName;
+    return userName.toLowerCase() === this.userName;
   }
 
   /**
