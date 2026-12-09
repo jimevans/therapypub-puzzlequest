@@ -33,6 +33,8 @@ vi.mock("../../src/middleware/rateLimiter.js", () => {
     passwordResetRequestAddressRateLimiter: passThrough,
     passwordResetRateLimiter: passThrough,
     passwordChangeRateLimiter: passThrough,
+    emailChangeRateLimiter: passThrough,
+    signUpRateLimiter: passThrough,
     activationRateLimiter: passThrough,
     joinCodeRateLimiter: passThrough,
     solutionRateLimiter: passThrough,

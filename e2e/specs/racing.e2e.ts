@@ -79,7 +79,7 @@ describe("a race", () => {
       [redPlayer, "A Red Player"],
       [bluePlayer, "A Blue Player"],
     ] as const) {
-      await api("POST", "/users", undefined, {
+      await api("POST", "/users", await sessionToken(ADMIN), {
         userName,
         displayName,
         email: `${userName}@example.com`,

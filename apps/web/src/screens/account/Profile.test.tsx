@@ -669,6 +669,89 @@ describe("editing a profile", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("asks for the current password once a player's own email address changes, and sends it", async () => {
+    apiKnows(PLAYER);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(PLAYER) as never);
+    show("/user/player/edit");
+
+    const email = await screen.findByLabelText("Email");
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+    await userEvent.clear(email);
+    await userEvent.type(email, "new@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText(
+        "Enter your current password to change your email address"
+      )
+    ).toBeVisible();
+    expect(patch).not.toHaveBeenCalled();
+
+    await userEvent.type(
+      screen.getByLabelText("Current password"),
+      "my password"
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("/users/{userName}", {
+        params: { path: { userName: "player" } },
+        body: expect.objectContaining({
+          email: "new@example.com",
+          currentPassword: "my password",
+        }),
+      })
+    );
+  });
+
+  it("shows a wrong current password beside the field", async () => {
+    apiKnows(PLAYER);
+    vi.spyOn(api, "PATCH").mockResolvedValue(
+      refusal("incorrect-password", "Current password is incorrect", [
+        {
+          path: "body.currentPassword",
+          message: "Current password is incorrect",
+        },
+      ]) as never
+    );
+    show("/user/player/edit");
+
+    const email = await screen.findByLabelText("Email");
+    await userEvent.clear(email);
+    await userEvent.type(email, "new@example.com");
+    await userEvent.type(
+      screen.getByLabelText("Current password"),
+      "a wrong guess"
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("Current password is incorrect")
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("doesn't ask an administrator changing someone else's email address", async () => {
+    apiKnows(ADMIN);
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(PLAYER) as never);
+    show("/user/player/edit");
+
+    const email = await screen.findByLabelText("Email");
+    await userEvent.clear(email);
+    await userEvent.type(email, "new@example.com");
+
+    expect(screen.queryByLabelText("Current password")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("/users/{userName}", {
+        params: { path: { userName: "player" } },
+        body: expect.not.objectContaining({
+          currentPassword: expect.anything(),
+        }),
+      })
+    );
+  });
+
   it("says when there's no such user", async () => {
     apiKnows(ADMIN, null);
     show("/user/nobody/edit");

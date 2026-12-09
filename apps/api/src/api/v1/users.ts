@@ -86,9 +86,10 @@ export const userRoutes = [
     operationId: "createUser",
     summary: "Sign up, or create a user",
     description:
-      "Anyone may sign up, as a player. An administrator creating a user may also choose its role. A verification email is sent to the address. A new player gets a copy of every template for new players.",
+      "Anyone may sign up, as a player; sign-ups from one network address are limited. An administrator creating a user may also choose its role, and isn't limited. A verification email is sent to the address. A new player gets a copy of every template for new players.",
     tags: ["Users"],
     access: "public",
+    before: [RateLimiter.signUpRateLimiter],
     request: { body: createUserBody },
     responses: {
       201: {
@@ -101,6 +102,7 @@ export const userRoutes = [
       Problems.forbidden,
       Problems.alreadyExists,
       Problems.passwordNotAllowed,
+      Problems.tooManyRequests,
     ],
     async handle(req, res) {
       const { role, ...definition } = req.body;
@@ -227,15 +229,22 @@ export const userRoutes = [
     operationId: "updateUser",
     summary: "Change a user",
     description:
-      "Changes the fields given. A new email address must be verified again, and a verification email is sent to it. Only an administrator may change a role, which signs the user out everywhere.",
+      "Changes the fields given. Changing your own email address needs your current password. A new email address must be verified again: a verification email is sent to it, and a notice to the old one. Only an administrator may change a role, which signs the user out everywhere.",
     tags: ["Users"],
     access: "selfOrAdmin",
+    before: [RateLimiter.emailChangeRateLimiter],
     request: { params: userParams, body: patchUserBody },
     responses: { 200: { description: "The user.", body: userSchema } },
-    problems: [Problems.notFound, Problems.alreadyExists],
+    problems: [
+      Problems.notFound,
+      Problems.alreadyExists,
+      Problems.incorrectPassword,
+      Problems.tooManyRequests,
+    ],
     async handle(req, res) {
-      const { sms, role, ...changes } = req.body;
-      const isAdmin = UserService.requireLoggedInUser(req.user).isAdmin();
+      const { sms, role, currentPassword, ...changes } = req.body;
+      const signedIn = UserService.requireLoggedInUser(req.user);
+      const isAdmin = signedIn.isAdmin();
       if (role !== undefined && !isAdmin) {
         sendProblem(
           res,
@@ -244,12 +253,19 @@ export const userRoutes = [
         );
         return;
       }
-      const updated = await UserService.updateUser(req.params.userName, {
-        ...changes,
-        allowSmsMessages: sms,
-        authorizationLevel:
-          role !== undefined ? toAuthorizationLevel(role) : undefined,
-      });
+      const updated = await UserService.updateUser(
+        req.params.userName,
+        {
+          ...changes,
+          allowSmsMessages: sms,
+          authorizationLevel:
+            role !== undefined ? toAuthorizationLevel(role) : undefined,
+        },
+        {
+          emailChangeNeedsPassword: signedIn.isCurrentUser(req.params.userName),
+          currentPassword,
+        }
+      );
       if (updated.status === "error") {
         sendServiceProblem(res, updated);
         return;

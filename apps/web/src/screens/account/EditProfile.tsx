@@ -1,23 +1,38 @@
 import type { Schemas } from "@questoffscreen/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, api, dataOrThrow, messageOf } from "../../api";
 import { isAdministrator, useSession } from "../../session";
 import { fieldErrorsOf } from "../../fieldErrors";
 import { Banner } from "../../ui/Banner";
 import { Button } from "../../ui/Button";
+import { FormTextField } from "../../ui/FormTextField";
 import styles from "./Account.module.css";
 import { UserFields } from "./UserFields";
 import { type AccountFormValues, formatPhone } from "./accountForm";
 import { userQuery } from "./userQuery";
 
+/**
+ * Says whether a form changes a user's email address, which, for their own,
+ * needs their current password. Addresses are kept in lower case.
+ * @param user the user
+ * @param email the address in the form
+ * @returns true if it's a different address
+ */
+function changesEmail(user: Schemas["User"], email: string): boolean {
+  return email.trim().toLowerCase() !== user.email;
+}
+
 function EditForm({
   user,
   canChooseRole,
+  isOwnProfile,
 }: {
   user: Schemas["User"];
   canChooseRole: boolean;
+  /** True if the signed-in user is editing their own details. */
+  isOwnProfile: boolean;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -32,9 +47,14 @@ function EditForm({
         sms: user.sms,
         password: "",
         confirmPassword: "",
+        currentPassword: "",
         role: user.role,
       },
     });
+  // Re-renders as the email address is typed, to ask for the password
+  // only once it differs.
+  const email = useWatch({ control, name: "email" });
+  const needsPassword = isOwnProfile && changesEmail(user, email);
   const save = useMutation({
     mutationFn: async ({
       displayName,
@@ -42,6 +62,7 @@ function EditForm({
       phone,
       sms,
       role,
+      currentPassword,
     }: AccountFormValues) =>
       dataOrThrow(
         await api.PATCH("/users/{userName}", {
@@ -52,6 +73,9 @@ function EditForm({
             phone,
             sms,
             ...(canChooseRole ? { role } : {}),
+            ...(isOwnProfile && changesEmail(user, email)
+              ? { currentPassword }
+              : {}),
           },
         })
       ),
@@ -88,6 +112,21 @@ function EditForm({
           isEditing
           canChooseRole={canChooseRole}
         />
+        {needsPassword && (
+          <FormTextField
+            control={control}
+            name="currentPassword"
+            rules={{
+              required:
+                "Enter your current password to change your email address",
+            }}
+            id="current-password"
+            label="Current password"
+            description="Needed to change your email address."
+            type="password"
+            autoComplete="current-password"
+          />
+        )}
         <Button
           id="save-profile"
           type="submit"
@@ -121,6 +160,7 @@ export function EditProfile() {
         <EditForm
           user={user.data}
           canChooseRole={isAdministrator(session.data?.user)}
+          isOwnProfile={session.data?.user.userName === user.data.userName}
         />
       ) : (
         user.isError && <Banner tone="danger">{messageOf(user.error)}</Banner>

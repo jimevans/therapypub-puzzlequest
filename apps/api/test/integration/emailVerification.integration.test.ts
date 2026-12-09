@@ -1,4 +1,5 @@
 // Tests of email address verification, through the whole application.
+import bcrypt from "bcrypt";
 import type { Express } from "express";
 import {
   afterAll,
@@ -214,11 +215,13 @@ describe("changing an email address", () => {
       { emailVerifiedAt: new Date() }
     );
     const { player } = await startSessions("player");
+    // The tests' stand-in for bcrypt (see setup.ts) refuses every password.
+    vi.mocked(bcrypt.compare).mockResolvedValueOnce(true as never);
 
     await request(app)
       .patch("/api/v1/users/player")
       .set("Authorization", `Bearer ${player}`)
-      .send({ email: "new@example.com" });
+      .send({ email: "new@example.com", currentPassword: "hash" });
 
     expect(await isVerified("player")).toBe(false);
     expect(vi.mocked(EmailService.sendEmail).mock.lastCall![0].to).toBe(

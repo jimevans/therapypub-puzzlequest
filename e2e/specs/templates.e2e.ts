@@ -24,7 +24,7 @@ describe("giving a template to players", () => {
       [pat, "Template Pat"],
       [sam, "Template Sam"],
     ]) {
-      await api("POST", "/users", undefined, {
+      await api("POST", "/users", await sessionToken(ADMIN), {
         userName,
         displayName,
         email: `${userName}@example.com`,

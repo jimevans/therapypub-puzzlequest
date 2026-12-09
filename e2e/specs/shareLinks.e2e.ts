@@ -24,7 +24,7 @@ describe("a private quest", () => {
   before(async () => {
     await recordPolicyViolations();
     const admin = await sessionToken(ADMIN);
-    await api("POST", "/users", undefined, {
+    await api("POST", "/users", await sessionToken(ADMIN), {
       userName: player,
       displayName: "A Sharer",
       email: `${player}@example.com`,
