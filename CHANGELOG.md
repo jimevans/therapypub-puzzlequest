@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.9.1 — 2026-12-09
+
 ### Players
 
 - Calling the puzzle master starts a player's waiting quests before telling
