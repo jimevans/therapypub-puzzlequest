@@ -31,6 +31,8 @@ vi.mock("../../src/middleware/rateLimiter.js", () => {
     passwordResetRequestAddressRateLimiter: passThrough,
     passwordResetRateLimiter: passThrough,
     passwordChangeRateLimiter: passThrough,
+    emailChangeRateLimiter: passThrough,
+    signUpRateLimiter: passThrough,
     activationRateLimiter: passThrough,
     joinCodeRateLimiter: passThrough,
     solutionRateLimiter: passThrough,
@@ -238,6 +240,7 @@ describe("a user", () => {
   it("can't take an email address another user has", async () => {
     const response = await as("player", "patch", "/users/player").send({
       email: "other@example.com",
+      currentPassword: "current password",
     });
 
     expect(response.status).toBe(409);
@@ -245,6 +248,112 @@ describe("a user", () => {
       type: "/problems/already-exists",
       detail: "That email address is already in use",
     });
+  });
+
+  it.each([
+    [
+      "without their current password",
+      undefined,
+      "Enter your current password to change your email address",
+    ],
+    ["with a wrong one", "a wrong guess", "Current password is incorrect"],
+  ])(
+    "can't change their own email address %s",
+    async (_, currentPassword, message) => {
+      const response = await as("player", "patch", "/users/player").send({
+        email: "taken-over@example.com",
+        ...(currentPassword ? { currentPassword } : {}),
+      });
+
+      expect(response.status).toBe(422);
+      expect(bodyOf(response)).toMatchObject({
+        type: "/problems/incorrect-password",
+        detail: message,
+        errors: [{ path: "body.currentPassword", message }],
+      });
+      const stored = await UserModel.findOne({ userName: "player" }).lean();
+      expect(stored).toMatchObject({
+        email: "player@example.com",
+        emailVerifiedAt: expect.any(Date),
+      });
+      expect(vi.mocked(EmailService.sendEmail)).not.toHaveBeenCalled();
+    }
+  );
+
+  it("changes their own email address with their password, telling the old address", async () => {
+    const response = await as("player", "patch", "/users/player").send({
+      email: "new@example.com",
+      currentPassword: "current password",
+    });
+
+    expect(response.status).toBe(200);
+    expect(bodyOf(response)).toMatchObject({
+      email: "new@example.com",
+      emailVerified: false,
+    });
+    expect(vi.mocked(EmailService.sendEmail)).toHaveBeenCalledWith({
+      to: "player@example.com",
+      subject: "Your Quest Offscreen email address was changed",
+      text: expect.stringMatching(
+        /^The email address for your Quest Offscreen account \(player\) was just changed from this address to another\..*If you did not expect this change, contact an administrator immediately\.$/s
+      ),
+    });
+  });
+
+  it("needs no password for other changes, or to send their address unchanged", async () => {
+    const response = await as("player", "patch", "/users/player").send({
+      displayName: "New display name",
+      email: "PLAYER@example.com",
+    });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(EmailService.sendEmail)).not.toHaveBeenCalled();
+  });
+
+  it("lets an administrator change someone's email address without a password, telling the old address who did", async () => {
+    const response = await as("admin", "patch", "/users/player").send({
+      email: "new@example.com",
+    });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(EmailService.sendEmail)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "player@example.com",
+        text: expect.stringMatching(
+          /^An administrator changed the email address for your Quest Offscreen account \(player\) from this address/
+        ),
+      })
+    );
+  });
+
+  it("asks an administrator for their password to change their own email address", async () => {
+    const response = await as("admin", "patch", "/users/admin").send({
+      email: "new-admin@example.com",
+    });
+
+    expect(response.status).toBe(422);
+  });
+
+  it("logs a notice that couldn't be sent, and still changes the address", async () => {
+    const logs = recordLogs();
+    vi.mocked(EmailService.sendEmail).mockResolvedValueOnce({
+      status: "error",
+      statusCode: 500,
+      message: "SendGrid is down",
+    });
+
+    const response = await as("player", "patch", "/users/player").send({
+      email: "new@example.com",
+      currentPassword: "current password",
+    });
+
+    expect(response.status).toBe(200);
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        event: "email-changed-notice-failed",
+      })
+    );
   });
 
   it("can delete their own account with their password, leaving their teams", async () => {

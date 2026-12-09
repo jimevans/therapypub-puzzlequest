@@ -79,6 +79,41 @@ export const passwordChangeRateLimiter = rateLimit({
 });
 
 /**
+ * Limits wrong current passwords given to change one's own email address,
+ * as passwordChangeRateLimiter does for changing the password. Only those
+ * count, not other mistakes in a profile, such as a phone number that isn't
+ * valid. Keyed by user. Must run after authorization.
+ */
+export const emailChangeRateLimiter = rateLimit({
+  windowMs: FIFTEEN_MINUTES,
+  limit: 5,
+  skipSuccessfulRequests: true,
+  // Changing a user can fail with 422 only for an incorrect password.
+  requestWasSuccessful: (_req, res) => res.statusCode !== 422,
+  keyGenerator: (req) => req.user?.userName ?? "",
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler,
+});
+
+/**
+ * Limits sign-ups from one network address. Each sends a verification email
+ * to the address given, so a script signing up without limit could flood
+ * strangers' inboxes from the site's domain, and use up the email service's
+ * daily allowance, stopping real players' emails. It is high enough for a
+ * group signing up together on a venue's network. An administrator
+ * creating users isn't limited.
+ */
+export const signUpRateLimiter = rateLimit({
+  windowMs: ONE_HOUR,
+  limit: 20,
+  skip: (req) => UserService.getLoggedInUser(req.user)?.isAdmin() ?? false,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler,
+});
+
+/**
  * Limits requests for a reset link for one account, named by user name or
  * email address, from anywhere, so the form can't be used to flood
  * someone's inbox. The answer is the same whether or not the account

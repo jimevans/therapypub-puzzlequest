@@ -41,7 +41,7 @@ describe("authoring", () => {
         "base64"
       )
     );
-    await api("POST", "/users", undefined, {
+    await api("POST", "/users", await sessionToken(ADMIN), {
       userName: player,
       displayName: "Author's Player",
       email: `${player}@example.com`,

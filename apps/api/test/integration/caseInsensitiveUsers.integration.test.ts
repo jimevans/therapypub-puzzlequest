@@ -135,7 +135,7 @@ describe("user names and email addresses", () => {
     await request(app)
       .patch("/api/v1/users/newcomer")
       .set("Authorization", `Bearer ${newcomer}`)
-      .send({ email: "Changed@Example.com" })
+      .send({ email: "Changed@Example.com", currentPassword: PASSWORD })
       .expect(200);
 
     expect((await stored("newcomer"))?.email).toBe("changed@example.com");

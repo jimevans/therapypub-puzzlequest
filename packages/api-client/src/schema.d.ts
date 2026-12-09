@@ -104,7 +104,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up, or create a user
-         * @description Anyone may sign up, as a player. An administrator creating a user may also choose its role. A verification email is sent to the address. A new player gets a copy of every template for new players.
+         * @description Anyone may sign up, as a player; sign-ups from one network address are limited. An administrator creating a user may also choose its role, and isn't limited. A verification email is sent to the address. A new player gets a copy of every template for new players.
          */
         post: operations["createUser"];
         delete?: never;
@@ -133,7 +133,7 @@ export interface paths {
         head?: never;
         /**
          * Change a user
-         * @description Changes the fields given. A new email address must be verified again, and a verification email is sent to it. Only an administrator may change a role, which signs the user out everywhere.
+         * @description Changes the fields given. Changing your own email address needs your current password. A new email address must be verified again: a verification email is sent to it, and a notice to the old one. Only an administrator may change a role, which signs the user out everywhere.
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -2498,6 +2498,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description /problems/too-many-requests: Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description /problems/unexpected: An unexpected error occurred. */
             500: {
                 headers: {
@@ -2695,6 +2704,8 @@ export interface operations {
                     email?: string;
                     phone?: string;
                     sms?: boolean;
+                    /** @description The user's current password, needed to change their own email address, so that a session left signed in can't take the account. Wrong ones are limited, as for changing the password. An administrator changing someone else's address doesn't need it. */
+                    currentPassword?: string;
                     /** @description Only an administrator may change it, which signs the user out everywhere. */
                     role?: components["schemas"]["Role"];
                 };
@@ -2757,6 +2768,24 @@ export interface operations {
             };
             /** @description /problems/body-too-large: Request too large. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/incorrect-password: Incorrect password. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/too-many-requests: Too many requests. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

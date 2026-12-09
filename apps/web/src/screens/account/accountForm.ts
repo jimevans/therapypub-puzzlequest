@@ -9,6 +9,8 @@ export interface AccountFormValues {
   sms: boolean;
   password: string;
   confirmPassword: string;
+  /** Editing only: the user's password, to change their own email address. */
+  currentPassword?: string;
   role: Schemas["Role"];
 }
 

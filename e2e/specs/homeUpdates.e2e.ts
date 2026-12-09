@@ -23,7 +23,7 @@ describe("a player's home screen", () => {
   before(async () => {
     await recordPolicyViolations();
     admin = await sessionToken(ADMIN);
-    await api("POST", "/users", undefined, {
+    await api("POST", "/users", await sessionToken(ADMIN), {
       userName: player,
       displayName: "A Home Player",
       email: `${player}@example.com`,

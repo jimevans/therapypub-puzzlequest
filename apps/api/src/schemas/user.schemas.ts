@@ -52,6 +52,10 @@ export const updateUserBody = z.object({
   sms: z.boolean().optional(),
   /** Counts only when an administrator sends it. */
   password: requiredText.optional(),
+  currentPassword: z.string().optional().meta({
+    description:
+      "The user's current password, needed to change their own email address, so that a session left signed in can't take the account. Wrong ones are limited, as for changing the password. An administrator changing someone else's address doesn't need it.",
+  }),
   role: roleSchema.optional().meta({
     description:
       "Only an administrator may change it, which signs the user out everywhere.",

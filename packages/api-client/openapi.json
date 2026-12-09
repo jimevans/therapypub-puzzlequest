@@ -490,7 +490,7 @@
       "post": {
         "operationId": "createUser",
         "summary": "Sign up, or create a user",
-        "description": "Anyone may sign up, as a player. An administrator creating a user may also choose its role. A verification email is sent to the address. A new player gets a copy of every template for new players.",
+        "description": "Anyone may sign up, as a player; sign-ups from one network address are limited. An administrator creating a user may also choose its role, and isn't limited. A verification email is sent to the address. A new player gets a copy of every template for new players.",
         "tags": [
           "Users"
         ],
@@ -611,6 +611,16 @@
               }
             }
           },
+          "429": {
+            "description": "/problems/too-many-requests: Too many requests.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "/problems/unexpected: An unexpected error occurred.",
             "content": {
@@ -707,7 +717,7 @@
       "patch": {
         "operationId": "updateUser",
         "summary": "Change a user",
-        "description": "Changes the fields given. A new email address must be verified again, and a verification email is sent to it. Only an administrator may change a role, which signs the user out everywhere.",
+        "description": "Changes the fields given. Changing your own email address needs your current password. A new email address must be verified again: a verification email is sent to it, and a notice to the old one. Only an administrator may change a role, which signs the user out everywhere.",
         "tags": [
           "Users"
         ],
@@ -752,6 +762,10 @@
                   },
                   "sms": {
                     "type": "boolean"
+                  },
+                  "currentPassword": {
+                    "description": "The user's current password, needed to change their own email address, so that a session left signed in can't take the account. Wrong ones are limited, as for changing the password. An administrator changing someone else's address doesn't need it.",
+                    "type": "string"
                   },
                   "role": {
                     "description": "Only an administrator may change it, which signs the user out everywhere.",
@@ -825,6 +839,26 @@
           },
           "413": {
             "description": "/problems/body-too-large: Request too large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "/problems/incorrect-password: Incorrect password.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "/problems/too-many-requests: Too many requests.",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -1,4 +1,6 @@
+import * as EmailService from "./email.service.js";
 import * as EmailVerificationService from "./emailVerification.service.js";
+import { log } from "../logger.js";
 import * as SessionService from "./session.service.js";
 import {
   AuthorizationLevel,
@@ -463,7 +465,16 @@ export async function createUser(user: User): Promise<UserResult<undefined>> {
  */
 export async function updateUser(
   name: string,
-  userData: Partial<User>
+  userData: Partial<User>,
+  {
+    emailChangeNeedsPassword = false,
+    currentPassword,
+  }: {
+    /** True if the user is changing their own details. */
+    emailChangeNeedsPassword?: boolean;
+    /** Their current password, needed then to change their email address. */
+    currentPassword?: string;
+  } = {}
 ): Promise<UserResult<undefined>> {
   const foundUser = await UserModel.findOne({ userName: name });
   if (foundUser === null) {
@@ -488,6 +499,7 @@ export async function updateUser(
     foundUser.password = password;
     foundUser.passwordChangedAt = new Date(Date.now());
   }
+  const previousEmail = foundUser.email;
   foundUser.email = userData.email?.toLowerCase() || foundUser.email;
   // In E.164 format, as the request schema converts it; empty removes it.
   if (userData.phone !== undefined) {
@@ -508,6 +520,28 @@ export async function updateUser(
   // A new address must be verified again.
   const emailChanged = foundUser.isModified("email");
   if (emailChanged) {
+    // Otherwise, anyone with a session left signed in could move the
+    // account to their own address, then reset its password.
+    if (
+      emailChangeNeedsPassword &&
+      !(
+        currentPassword &&
+        (await AuthorizationService.comparePassword(
+          currentPassword,
+          foundUser.password
+        ))
+      )
+    ) {
+      return {
+        status: "error",
+        statusCode: 422,
+        reason: "incorrect-password",
+        field: "currentPassword",
+        message: currentPassword
+          ? "Current password is incorrect"
+          : "Enter your current password to change your email address",
+      };
+    }
     foundUser.emailVerifiedAt = undefined;
   }
   try {
@@ -527,9 +561,38 @@ export async function updateUser(
     await SessionService.deleteUserSessions(foundUser.id);
   }
   if (emailChanged) {
+    await sendEmailChangedNotice(previousEmail, name, emailChangeNeedsPassword);
     await EmailVerificationService.trySendVerificationEmail(name);
   }
   return { status: "success", statusCode: 200 };
+}
+
+/**
+ * Tells a user, at their old address, that their email address changed, so
+ * they can act if they didn't change it: from then on, password reset links
+ * go to the new one. A failure is logged, not reported.
+ * @param previousEmail the old address
+ * @param userName the user's name
+ * @param byThemselves true if they changed it, false if an administrator did
+ */
+async function sendEmailChangedNotice(
+  previousEmail: string,
+  userName: string,
+  byThemselves: boolean
+): Promise<void> {
+  const result = await EmailService.sendEmail({
+    to: previousEmail,
+    subject: "Your Quest Offscreen email address was changed",
+    text:
+      `${byThemselves ? "The" : "An administrator changed the"} email address for your Quest Offscreen account (${userName}) ${byThemselves ? "was just changed " : ""}from this address to another. Emails about the account, including password reset links, now go to the new address.\n\n` +
+      "If you did not expect this change, contact an administrator immediately.",
+  });
+  if (result.status === "error") {
+    log().error(
+      { event: "email-changed-notice-failed", reason: result.message },
+      "email change notice not sent"
+    );
+  }
 }
 
 /**

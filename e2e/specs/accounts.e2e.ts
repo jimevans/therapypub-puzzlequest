@@ -6,6 +6,7 @@ import {
   emailedLink,
   expectAccessible,
   PASSWORD,
+  sessionToken,
   signIn,
   unique,
 } from "../support.js";
@@ -47,7 +48,7 @@ describe("an account", () => {
   const changedPassword = "a third long enough password";
 
   before(async () => {
-    await api("POST", "/users", undefined, {
+    await api("POST", "/users", await sessionToken(ADMIN), {
       userName,
       displayName: "An Account",
       email,
@@ -148,7 +149,7 @@ describe("a player deleting their account", () => {
   const userName = `leaving-${unique("").slice(1)}`;
 
   before(async () => {
-    await api("POST", "/users", undefined, {
+    await api("POST", "/users", await sessionToken(ADMIN), {
       userName,
       displayName: "A Leaving Player",
       email: `${userName}@example.com`,

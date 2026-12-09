@@ -19,7 +19,7 @@ describe("a quest whose stops start without a code", () => {
 
   before(async () => {
     const admin = await sessionToken(ADMIN);
-    await api("POST", "/users", undefined, {
+    await api("POST", "/users", await sessionToken(ADMIN), {
       userName: player,
       displayName: "Self Player",
       email: `${player}@example.com`,

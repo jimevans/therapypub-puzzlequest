@@ -10,6 +10,12 @@ description at `/api/v1/openapi.json`.
 
 ### Players
 
+- Changing your own email address needs your current password, so someone
+  using a phone or computer you left signed in can't move your account to
+  their address. The old address is emailed when it changes.
+- Signing up is limited to 20 accounts an hour from one network address,
+  plenty for a group at a venue; administrators creating users aren't
+  limited.
 - Answers to puzzles and challenges match their keywords as whole words:
   "start" no longer counts as "art", nor "bored" as "red". Spacing and
   punctuation still don't matter, so "new york", "NewYork" and "New-York"

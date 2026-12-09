@@ -19,7 +19,7 @@ describe("the web app", () => {
   const userName = `web-${unique("").slice(1)}`;
 
   before(async () => {
-    await api("POST", "/users", undefined, {
+    await api("POST", "/users", await sessionToken(ADMIN), {
       userName,
       displayName: "Web Player",
       email: `${userName}@example.com`,
