@@ -11,89 +11,135 @@ import * as SessionService from "./session.service.js";
 import * as WebSocketService from "./websocket.service.js";
 import type { ServiceResult } from "../types.js";
 import { unexpectedErrorResult } from "../errors.js";
+import { log } from "../logger.js";
 
-/** A quest's entry, by the quest's name and the entry's ID. */
-export interface QuestEntryRef {
-  questName: string;
-  entryId: string;
-}
+/** How the puzzle master speaks on the phone. */
+const PUZZLE_MASTER_VOICE = { voice: "Polly.Emma", language: "en-GB" } as const;
 
-/** The reply to an incoming call, and the quests' entries the call starts. */
-export interface VoiceCallResponse {
-  /** The TwiML that tells Twilio what to say to the caller. */
-  response: string;
-  /** The entries to start, now that the caller has phoned in. */
-  questsToActivate?: QuestEntryRef[];
+const HIDDEN_NUMBER_REPLY =
+  "Congratulations! You have reached the puzzle master. You may have quests awaiting activation, but you have hidden your phone number from caller ID. Please contact an administrator for assistance.";
+const STARTED_REPLY =
+  "Congratulations! You have reached the puzzle master. Your quest starts now. Sign in to play dot quest off screen dot com, or to the Quest Offscreen mobile app, to begin. Save this number in your contacts, and good luck.";
+const NONE_WAITING_REPLY =
+  "The puzzle master says you have no quests waiting to start.";
+const NOT_STARTED_REPLY =
+  "The puzzle master couldn't start your quest just now. Please try again in a few minutes, or contact an administrator for assistance.";
+
+/**
+ * What Twilio has sent as the caller's number when the caller withheld it:
+ * the words a carrier sends, as digits on a phone's keypad (ANONYMOUS,
+ * RESTRICTED, BLOCKED, UNKNOWN, UNAVAILABLE). Twilio now sends the word
+ * "anonymous" itself, which isn't a number at all, but may still send these.
+ */
+const HIDDEN_NUMBER_PLACEHOLDERS = new Set([
+  "266696687",
+  "7378742833",
+  "25625",
+  "8656696",
+  "86282452253",
+]);
+
+/**
+ * Whether a caller's number, as Twilio sends it, is hidden: missing, not a
+ * phone number (such as "anonymous", in any case), or one of the
+ * placeholders for a withheld number.
+ * @param from the From that Twilio sent
+ * @returns true if the caller can't be known by their number
+ */
+export function isHiddenNumber(from: string | undefined): boolean {
+  if (!from || !/^\+[1-9]\d{1,14}$/.test(from)) {
+    return true;
+  }
+  return HIDDEN_NUMBER_PLACEHOLDERS.has(from.slice(1));
 }
 
 /**
- * Builds the reply to an incoming phone call. A known caller whose entries in
- * quests (their own, or their team's) haven't started is told they are
- * starting; the entries are returned so the caller can start them.
- * @param initiatingPhoneNumber the caller's number in E.164 format, from Twilio, if not hidden
- * @returns the TwiML reply and the quests to start
+ * Starts every entry not yet started in the quests a caller plays (their own,
+ * or their team's), for each user with the caller's number.
+ * @param users the users with the caller's number
+ * @returns how many entries started, and how many couldn't be
+ */
+async function startWaitingEntries(
+  users: readonly UserService.User[]
+): Promise<{ started: number; failed: number }> {
+  const counts = { started: 0, failed: 0 };
+  for (const user of users) {
+    const found = await QuestService.findQuests({
+      assigneeIds: await user.getAssigneeIds(),
+    });
+    // An error here means none were found: a database error is thrown.
+    if (found.status === "error") {
+      continue;
+    }
+    const waiting = found.data.filter(
+      (quest) => quest.status === QuestStatus.NOT_STARTED
+    );
+    for (const { name, entryId } of waiting) {
+      const started = await QuestService.startQuest(name, {}, { entryId });
+      if (started.status === "success") {
+        counts.started++;
+      } else {
+        counts.failed++;
+        log().error(
+          {
+            event: "call-start-failed",
+            questName: name,
+            entryId,
+            reason: started.reason,
+          },
+          "couldn't start a quest for a caller"
+        );
+      }
+    }
+  }
+  return counts;
+}
+
+/**
+ * Answers an incoming phone call. A known caller's entries that haven't
+ * started (their own, or their team's) are started first, and the caller is
+ * then told what happened: so what they hear is true, and the quests have
+ * started by the time they hang up. Unknown numbers are rejected. This never
+ * fails: if starting goes wrong, the caller is asked to try again, and why is
+ * logged.
+ * @param initiatingPhoneNumber the caller's number, as Twilio sends it
+ * @returns the TwiML reply
  */
 export async function respondToVoiceCall(
   initiatingPhoneNumber: string | undefined
-): Promise<ServiceResult<VoiceCallResponse>> {
+): Promise<string> {
   const voiceResponse = new Twilio.twiml.VoiceResponse();
-  if (!initiatingPhoneNumber) {
-    // If the number's caller ID is hidden, respond with an error message.
-    voiceResponse.say(
-      {
-        voice: "Polly.Emma",
-        language: "en-GB",
-      },
-      "Congratulations! You have reached the puzzle master. You may have quests awaiting activation, but you have hidden your phone number from caller ID. Please contact an administrator for assistance."
-    );
-    return {
-      status: "success",
-      statusCode: 200,
-      data: { response: voiceResponse.toString() },
-    };
-  }
-
-  const getUserResponse = await UserService.getUsersByPhoneNumber(
-    initiatingPhoneNumber
-  );
-  if (getUserResponse.status === "error") {
-    // If there are no users with the incoming phone number, reject the call.
-    voiceResponse.reject({ reason: "rejected" });
-    return {
-      status: "success",
-      statusCode: 200,
-      data: { response: voiceResponse.toString() },
-    };
-  }
-  const questNames: QuestEntryRef[] = [];
-  for (const user of getUserResponse.data) {
-    // Gets the entries of the user and any teams the user is a member of.
-    const assigneeIds = await user.getAssigneeIds();
-    const findOptions = { assigneeIds };
-    const getQuestsResponse = await QuestService.findQuests(findOptions);
-    if (getQuestsResponse.status === "success") {
-      // Only the entries not yet started are started.
-      const userEntries = getQuestsResponse.data
-        .filter((quest) => quest.status === QuestStatus.NOT_STARTED)
-        .map((quest) => ({ questName: quest.name, entryId: quest.entryId }));
-      questNames.push(...userEntries);
-    }
-  }
-  const responseMessage = questNames.length
-    ? "Congratulations! You have reached the puzzle master. Your quest starts now. Sign in to play dot quest off screen dot com, or to the Quest Offscreen mobile app, to begin. Save this number in your contacts, and good luck."
-    : "The puzzle master says you have no quests waiting to start.";
-  voiceResponse.say(
-    {
-      voice: "Polly.Emma",
-      language: "en-GB",
-    },
-    responseMessage
-  );
-  return {
-    status: "success",
-    statusCode: 200,
-    data: { response: voiceResponse.toString(), questsToActivate: questNames },
+  const say = (text: string) => {
+    voiceResponse.say(PUZZLE_MASTER_VOICE, text);
+    return voiceResponse.toString();
   };
+  if (isHiddenNumber(initiatingPhoneNumber)) {
+    return say(HIDDEN_NUMBER_REPLY);
+  }
+  try {
+    const users = await UserService.getUsersByPhoneNumber(
+      initiatingPhoneNumber as string
+    );
+    if (users.status === "error") {
+      voiceResponse.reject({ reason: "rejected" });
+      return voiceResponse.toString();
+    }
+    const { started, failed } = await startWaitingEntries(users.data);
+    log().info(
+      { event: "call-answered", started, failed },
+      "answered a call to the puzzle master"
+    );
+    if (started > 0) {
+      return say(STARTED_REPLY);
+    }
+    return say(failed > 0 ? NOT_STARTED_REPLY : NONE_WAITING_REPLY);
+  } catch (err) {
+    log().error(
+      { event: "call-failed", err },
+      "couldn't answer a call to the puzzle master"
+    );
+    return say(NOT_STARTED_REPLY);
+  }
 }
 
 /**

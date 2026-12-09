@@ -302,12 +302,10 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
     expect(response.text).toContain(
       "Sign in to play dot quest off screen dot com, or to the Quest Offscreen mobile app"
     );
-    // Quests are started after the response is sent.
-    await vi.waitFor(async () => {
-      expect((await storedQuest("player-quest")).entries[0]!.status).toBe(
-        QuestStatus.IN_PROGRESS
-      );
-    });
+    // Started before the caller is told so.
+    expect((await storedQuest("player-quest")).entries[0]!.status).toBe(
+      QuestStatus.IN_PROGRESS
+    );
     expect((await storedQuest("team-quest")).entries[0]!.status).toBe(
       QuestStatus.NOT_STARTED
     );
@@ -318,11 +316,9 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
 
     await call("+15551230002");
 
-    await vi.waitFor(async () => {
-      expect((await storedQuest("team-quest")).entries[0]!.status).toBe(
-        QuestStatus.IN_PROGRESS
-      );
-    });
+    expect((await storedQuest("team-quest")).entries[0]!.status).toBe(
+      QuestStatus.IN_PROGRESS
+    );
   });
 
   it("starts only the caller's own entry in a quest several play", async () => {
@@ -337,11 +333,9 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
 
     await call("+15551230001");
 
-    await vi.waitFor(async () => {
-      expect((await storedQuest("race")).entries[1]!.status).toBe(
-        QuestStatus.IN_PROGRESS
-      );
-    });
+    expect((await storedQuest("race")).entries[1]!.status).toBe(
+      QuestStatus.IN_PROGRESS
+    );
     expect((await storedQuest("race")).entries[0]!.status).toBe(
       QuestStatus.NOT_STARTED
     );
@@ -363,10 +357,113 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
     );
   });
 
-  it("asks callers with a hidden number to contact an administrator", async () => {
-    const response = await call("");
+  it.each([
+    ["no number", ""],
+    ["the word Twilio sends", "anonymous"],
+    ["the word, capitalized", "Anonymous"],
+    ["the keypad digits for ANONYMOUS", "+266696687"],
+    ["the keypad digits for RESTRICTED", "+7378742833"],
+  ])(
+    "asks callers with a hidden number (%s) to contact an administrator",
+    async (_, from) => {
+      await createQuest("player-quest", "player");
 
-    expect(response.text).toContain("you have hidden your phone number");
+      const response = await call(from);
+
+      expect(response.text).toContain("you have hidden your phone number");
+      expect((await storedQuest("player-quest")).entries[0]!.status).toBe(
+        QuestStatus.NOT_STARTED
+      );
+    }
+  );
+
+  it("asks the caller to try again when no quest could start, logging why", async () => {
+    // A quest with no stops can't start.
+    expect(
+      (
+        await QuestService.createQuest({
+          name: "empty-quest",
+          entrants: [{ kind: "user", name: "player" }],
+          puzzles: [],
+        })
+      ).status
+    ).toBe("success");
+    const logs = recordLogs();
+
+    const response = await call("+15551230001");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain(
+      "The puzzle master couldn't start your quest just now."
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        event: "call-start-failed",
+        questName: "empty-quest",
+        reason: "wrong-state",
+      })
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        event: "call-answered",
+        started: 0,
+        failed: 1,
+      })
+    );
+  });
+
+  it("still starts the quests that can start when another can't", async () => {
+    await QuestService.createQuest({
+      name: "empty-quest",
+      entrants: [{ kind: "user", name: "player" }],
+      puzzles: [],
+    });
+    await createQuest("player-quest", "player");
+    const logs = recordLogs();
+
+    const response = await call("+15551230001");
+
+    expect(response.text).toContain("Your quest starts now.");
+    expect((await storedQuest("player-quest")).entries[0]!.status).toBe(
+      QuestStatus.IN_PROGRESS
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        event: "call-start-failed",
+        questName: "empty-quest",
+      })
+    );
+  });
+
+  it("asks the caller to try again when the database fails, logging why", async () => {
+    await createQuest("player-quest", "player");
+    const logs = recordLogs();
+    vi.spyOn(UserModel, "find").mockRejectedValueOnce(
+      new Error("the database is down")
+    );
+
+    const response = await call("+15551230001");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain(
+      "The puzzle master couldn't start your quest just now."
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({ level: "error", event: "call-failed" })
+    );
+    expect((await storedQuest("player-quest")).entries[0]!.status).toBe(
+      QuestStatus.NOT_STARTED
+    );
+  });
+
+  it("logs no caller's number", async () => {
+    await createQuest("player-quest", "player");
+    const logs = recordLogs();
+
+    await call("+15551230001");
+
+    expect(JSON.stringify(logs)).not.toContain("5551230001");
   });
 });
 
