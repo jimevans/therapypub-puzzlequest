@@ -161,6 +161,23 @@ describe("a quest, as staff see it", () => {
       questName: "quest",
       displayName: "Quest",
     });
+    // How each stop is defined, once, for every entry.
+    expect(response.body.stops).toEqual([
+      {
+        puzzleName: "riddle",
+        displayName: "Riddle",
+        activationCode: "riddle-code",
+        activatesItself: false,
+        hintCount: 2,
+      },
+      {
+        puzzleName: "lantern",
+        displayName: "Lantern",
+        activationCode: "lantern-code",
+        activatesItself: false,
+        hintCount: 0,
+      },
+    ]);
     expect(response.body.entries).toHaveLength(1);
     expect(response.body.entries[0]).toMatchObject({
       id: await entryIdOf("quest"),
@@ -170,27 +187,25 @@ describe("a quest, as staff see it", () => {
       puzzles: [
         {
           puzzleName: "riddle",
-          displayName: "Riddle",
           status: "completed",
           statusDescription: "Completed",
-          activationCode: "riddle-code",
           hintsRevealed: 1,
-          hintCount: 2,
         },
         {
           puzzleName: "lantern",
-          displayName: "Lantern",
           status: "notReached",
           statusDescription: "Unavailable",
-          activationCode: "lantern-code",
           hintsRevealed: 0,
-          hintCount: 0,
           activationTime: null,
           startTime: null,
           endTime: null,
         },
       ],
     });
+    // Each entry has its progress alone.
+    expect(response.body.entries[0].puzzles[0]).not.toHaveProperty(
+      "activationCode"
+    );
     expect(response.body.entries[0].puzzles[0].endTime).toEqual(
       expect.any(String)
     );
@@ -276,8 +291,8 @@ describe("a quest several teams race, as staff see it", () => {
     });
     expect(status(rivals)).toEqual(["notReached", "notReached"]);
     expect(
-      rivals.puzzles.map((p: { activationCode: string }) => p.activationCode)
-    ).toEqual(["riddle-code", "lantern-code"]);
+      rivals.puzzles.map((p: { puzzleName: string }) => p.puzzleName)
+    ).toEqual(["riddle", "lantern"]);
     await expectNothingHidden(response.text);
   });
 

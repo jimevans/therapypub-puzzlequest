@@ -393,6 +393,9 @@ export async function sendQuestTextMessageToAll(
   questName: string,
   outgoing: Outgoing
 ): Promise<ServiceResult<undefined>> {
+  if (await QuestService.isTemplate(questName)) {
+    return QuestService.templateNotPlayedError(questName);
+  }
   const found = await QuestService.getQuestEntries(questName);
   if (found.status === "error") {
     return found;
@@ -456,6 +459,9 @@ export async function sendQuestTextMessage(
   entrant: QuestService.EntrantRef,
   outgoing: Outgoing
 ): Promise<ServiceResult<undefined>> {
+  if (await QuestService.isTemplate(questName)) {
+    return QuestService.templateNotPlayedError(questName);
+  }
   const found = await QuestService.getQuestEntries(questName);
   if (found.status === "error") {
     return found;

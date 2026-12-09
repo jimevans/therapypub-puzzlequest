@@ -29,6 +29,7 @@ import {
   questSchema,
   resourcePath,
   toQuestEventResource,
+  toPlayerQuestResource,
   toQuestResource,
   questChallengeSchema,
   toQuestChallengeResource,
@@ -105,12 +106,12 @@ async function sendQuest(
   name: string,
   status = 200
 ): Promise<void> {
-  const found = await QuestService.getQuestEntries(name);
+  const found = await QuestService.getQuestWithEntries(name);
   if (found.status === "error") {
     sendServiceProblem(res, found);
     return;
   }
-  res.status(status).json(toQuestResource(found.data, "admin"));
+  res.status(status).json(toQuestResource(found.data));
 }
 
 /**
@@ -388,9 +389,11 @@ export const questRoutes = [
       200: { description: "A page of quests.", body: pageSchema(questSchema) },
     },
     async handle(req, res) {
-      const page = await QuestService.listQuestsPage(req.query);
+      const page = await QuestService.listQuestsPage(req.query, {
+        templates: true,
+      });
       res.json({
-        items: page.items.map((entries) => toQuestResource(entries, "admin")),
+        items: page.items.map(toQuestResource),
         next: page.next,
       });
     },
@@ -472,6 +475,11 @@ export const questRoutes = [
     problems: [Problems.notFound],
     async handle(req, res) {
       const user = UserService.requireLoggedInUser(req.user);
+      if (user.isAdmin()) {
+        await sendQuest(res, req.params.questName);
+        return;
+      }
+      // A template has no entries, so no player finds it.
       const found = await QuestService.getQuestEntries(
         req.params.questName,
         user
@@ -480,9 +488,7 @@ export const questRoutes = [
         sendServiceProblem(res, found);
         return;
       }
-      res.json(
-        toQuestResource(found.data, user.isAdmin() ? "admin" : "player")
-      );
+      res.json(toPlayerQuestResource(found.data));
     },
   }),
   defineRoute({
@@ -623,14 +629,20 @@ export const questRoutes = [
     },
     problems: [Problems.notFound],
     async handle(req, res) {
-      const found = await QuestService.getQuestEntries(req.params.questName);
-      if (found.status === "error") {
-        sendServiceProblem(res, found);
+      // Every entry plays the same stops, with the same codes; a template's
+      // copies keep its codes, so its cards serve them all.
+      const [quest] = await QuestService.getDefinedQuests({
+        name: req.params.questName,
+      });
+      if (!quest) {
+        sendProblem(
+          res,
+          Problems.notFound,
+          `No quest with quest name ${req.params.questName} found`
+        );
         return;
       }
-      // Every entry plays the same stops, with the same codes.
-      const [quest] = found.data;
-      const cards = cardsForStops(quest.displayName, quest.puzzles);
+      const cards = cardsForStops(quest.displayName, quest.stops);
       if (cards.length === 0) {
         sendProblem(
           res,

@@ -8,6 +8,38 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Administrators
+
+- A quest can be a template: no one plays it, and players get their own
+  copies of it. The quest editor's "Template" setting (for a new quest, or one
+  no one plays) hides its teams and players, and asks whether each copy starts
+  as soon as it's made, and whether every new player gets one. A template's
+  page shows its stops and those settings, with its run book, QR cards, and
+  "Copy for other players"; it can't be started, run, followed or messaged.
+- Staff's view of a quest reads each stop's name, code and hint count once,
+  from the quest's stops.
+
+### The API
+
+- API version 1.5.0. A quest's definition is described apart from its
+  entries (decision 0031): the administrator's view has `stops` (each stop's
+  puzzle, code, card word, `activatesItself`, solution and every hint) and
+  `template`, with `startCopies` and `forNewPlayers` on templates; the staff
+  view has `stops` (puzzle, code, `activatesItself`, hint count).
+- Entries carry progress only, and what the entry has earned. In the
+  administrator's view, an entry's stops no longer have `activationCode`,
+  `cardWord` or `activatesItself`, and their hints and solution are those the
+  entry has earned, as players already saw; in the staff view, an entry's
+  stops no longer have `activationCode`, `displayName` or `hintCount`. This
+  is version 1's one exception to only growing, made before any public
+  client; the player's view, which the apps use, is unchanged.
+- `POST /quests` and `PATCH /quests/{questName}` take `template`,
+  `startCopies` and `forNewPlayers`. A template has no entrants; any other
+  quest needs at least one. Starting, resetting, pausing, resuming or
+  texting a template is a `wrong-state` problem; its staff view, spectator
+  view and share links are `not-found`, and staff's list leaves it out.
+  Copying a template makes an ordinary quest for the entrants given.
+
 ## 1.8.0 — 2026-12-08
 
 ### Players

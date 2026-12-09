@@ -385,10 +385,12 @@ describe("authoring", () => {
       expect.stringContaining(`/quest/${copyName}`)
     );
     const codes = async (name: string) =>
-      (await api("GET", `/quests/${name}`, admin)).entries[0].puzzles.map(
-        (p: { activationCode: string }) => p.activationCode
+      (await api("GET", `/quests/${name}`, admin)).stops.map(
+        (stop: { activationCode: string }) => stop.activationCode
       );
-    expect(await codes(copyName)).toEqual(await codes(questName));
+    const original = await codes(questName);
+    expect(original).toEqual([expect.any(String), expect.any(String)]);
+    expect(await codes(copyName)).toEqual(original);
   });
 
   it("sets up a team in the page", async () => {

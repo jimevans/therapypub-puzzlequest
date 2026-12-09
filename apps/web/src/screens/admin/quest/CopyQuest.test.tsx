@@ -4,7 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../../api";
-import { aUser, ok, refusal, withOneEntry } from "../../../test/fakes";
+import {
+  aUser,
+  asAdminQuest,
+  ok,
+  refusal,
+  withOneEntry,
+} from "../../../test/fakes";
 import { CopyQuest } from "./CopyQuest";
 
 function stop(puzzleName: string) {
@@ -24,26 +30,28 @@ function stop(puzzleName: string) {
 }
 
 /** A quest the Reds are playing, which is copied for someone else. */
-const QUEST = withOneEntry({
-  questName: "trail",
-  displayName: "The Trail",
-  status: "inProgress",
-  statusDescription: "In progress",
-  paused: false,
-  messages: [],
-  challenge: null,
-  puzzles: [stop("riddle"), stop("cipher")],
-  progress: {
-    startTime: null,
-    endTime: null,
-    running: true,
-    clockStart: null,
-    elapsedMs: 0,
-    penaltyMs: 0,
-    totalMs: 0,
-    puzzles: [],
-  },
-});
+const QUEST = asAdminQuest(
+  withOneEntry({
+    questName: "trail",
+    displayName: "The Trail",
+    status: "inProgress",
+    statusDescription: "In progress",
+    paused: false,
+    messages: [],
+    challenge: null,
+    puzzles: [stop("riddle"), stop("cipher")],
+    progress: {
+      startTime: null,
+      endTime: null,
+      running: true,
+      clockStart: null,
+      elapsedMs: 0,
+      penaltyMs: 0,
+      totalMs: 0,
+      puzzles: [],
+    },
+  })
+);
 
 /**
  * Has the API answer with the quest, if there is one, and everyone.

@@ -1,5 +1,10 @@
 import type { Schemas } from "@questoffscreen/api-client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type UseQueryResult,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api, dataOrThrow, messageOf } from "../../api";
@@ -35,6 +40,7 @@ import adminStyles from "../admin/Admin.module.css";
 import { ActivityLog } from "./ActivityLog";
 import styles from "./QuestConsole.module.css";
 import { StopsTable, puzzleLabel } from "./StopsTable";
+import { TemplateConsole } from "./TemplateConsole";
 import { TextMessageDialog } from "./TextMessageDialog";
 import {
   type EntrantRef,
@@ -523,6 +529,7 @@ function EntryStops({
       ) : (
         <StopsTable
           questName={quest.questName}
+          stops={quest.stops ?? []}
           entry={entry}
           onSkip={
             ref &&
@@ -630,9 +637,7 @@ function Console({ quest }: { quest: Quest }) {
   const entries = entriesOf(quest);
   const single = entries.length === 1;
   // Stops that start themselves have no cards; a quest of only those has none.
-  const hasCards = (quest.entries[0]?.puzzles ?? []).some(
-    (puzzle) => !puzzle.activatesItself
-  );
+  const hasCards = (quest.stops ?? []).some((stop) => !stop.activatesItself);
   // In a race, the entrant chosen to look at closely, if any.
   const chosen = single
     ? entries[0]
@@ -857,11 +862,48 @@ function Console({ quest }: { quest: Quest }) {
   );
 }
 
-/** The console for running a quest, as administrators see it at its address. */
+/**
+ * A quest's page, as administrators see it at its address: the console for
+ * running it, or for a template, which no one plays, how it's defined.
+ */
 export default function QuestConsole() {
   const name = useParams().name ?? "";
-  const { connected } = useLiveQuest(name);
   const quest = useQuery(questQuery(name));
+
+  // Until it's known whether the quest is a template, nothing connects.
+  if (quest.isPending) {
+    return (
+      <AdminFrame>
+        <title>Quest · Quest Offscreen</title>
+      </AdminFrame>
+    );
+  }
+  // A template has nothing to follow live, so it never connects.
+  if (quest.data?.template) {
+    return (
+      <AdminFrame>
+        <title>{`${quest.data.displayName} · Quest Offscreen`}</title>
+        <TemplateConsole quest={quest.data} />
+      </AdminFrame>
+    );
+  }
+  return <RunningConsole name={name} quest={quest} />;
+}
+
+/**
+ * The console for running a quest, kept up to date as it's played.
+ * @param props.quest the quest's query, the page's own: a second query of
+ *  the same quest would fetch it again when this mounts, which, if it failed,
+ *  would make the page loading again and unmount this, over and over
+ */
+function RunningConsole({
+  name,
+  quest,
+}: {
+  name: string;
+  quest: UseQueryResult<Quest>;
+}) {
+  const { connected } = useLiveQuest(name);
   const gone = quest.error instanceof ApiError && quest.error.status === 404;
 
   return (

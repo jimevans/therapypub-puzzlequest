@@ -350,7 +350,9 @@ const hintsRevealed = z.number().int().nonnegative().meta({
 
 /**
  * One of a quest's stops, with an entry's progress on it, as getQuest shows
- * it.
+ * it: what the entry has done, and what it has earned. How the stop is
+ * defined (its code, card word, and all its hints and solution) is in the
+ * quest's stops, for administrators.
  */
 const questPuzzleSchema = z
   .object({
@@ -359,18 +361,6 @@ const questPuzzleSchema = z
     status: stopStatusSchema,
     statusDescription,
     hintsRevealed,
-    activationCode: z
-      .string()
-      .optional()
-      .meta({ description: "Only for administrators." }),
-    cardWord: z.string().nullable().optional().meta({
-      description:
-        "The word or phrase on the stop's QR card; null if it has none. Only for administrators: absent for players.",
-    }),
-    activatesItself: z.boolean().optional().meta({
-      description:
-        "True if the stop activates itself when the entry reaches it, with no code to find; it has no QR card. Only for administrators: players see the stop in progress once reached.",
-    }),
     activationTime: time.nullable().meta({
       description: "When the entry activated the stop; null until it has.",
     }),
@@ -384,11 +374,10 @@ const questPuzzleSchema = z
     skipped,
     solutionText: z.string().optional().meta({
       description:
-        "The solution as shown once solved. Players see it once the stop is completed; administrators, always.",
+        "The solution as shown once solved: only once the entry has completed the stop.",
     }),
     hints: z.array(hintDefinitionSchema).meta({
-      description:
-        "The puzzle's hints: for players, those revealed; for administrators, all of them.",
+      description: "The puzzle's hints the entry has revealed, in order.",
     }),
   })
   .meta({ id: "QuestPuzzle" });
@@ -396,45 +385,77 @@ type QuestPuzzleResource = z.infer<typeof questPuzzleSchema>;
 
 /**
  * Makes the resource for one of a quest's stops, with an entry's progress on
- * it. Players don't see the activation code, which they get by scanning the
- * stop's QR code; the card word, which they collect on the printed cards; the
- * hints not yet revealed, which would avoid their penalties; or the solution,
- * until the stop is completed.
+ * it: the same for players and administrators. It has the hints the entry has
+ * revealed, and the solution once the stop is completed; not the activation
+ * code, which players get by scanning the stop's QR code, or the card word,
+ * which they collect on the printed cards.
  * @param puzzle the stop, with the entry's progress
- * @param view who it's for
  * @returns the resource
  */
 function toQuestPuzzleResource(
-  puzzle: QuestService.QuestPuzzle,
-  view: "admin" | "player"
+  puzzle: QuestService.QuestPuzzle
 ): QuestPuzzleResource {
   const detail = puzzle.puzzleDetail;
-  const hints = detail?.hints ?? [];
-  const showSolution =
-    view === "admin" || puzzle.status === QuestPuzzleStatus.COMPLETED;
   return {
     puzzleName: puzzle.puzzleName,
     displayName: detail?.displayName ?? puzzle.puzzleName,
     status: toStopStatus(puzzle.status),
     statusDescription: puzzle.statusDescription,
     hintsRevealed: puzzle.nextHintToDisplay,
-    ...(view === "admin"
-      ? {
-          activationCode: puzzle.activationCode,
-          cardWord: puzzle.cardWord || null,
-          activatesItself: puzzle.activatesItself,
-        }
-      : {}),
     activationTime: timeOrNull(puzzle.activationTime),
     startTime: timeOrNull(puzzle.startTime),
     endTime: timeOrNull(puzzle.endTime),
     skipped: puzzle.skipped,
-    ...(showSolution
+    ...(puzzle.status === QuestPuzzleStatus.COMPLETED
       ? { solutionText: detail?.solutionDisplayText ?? "" }
       : {}),
     hints: toHintDefinitions(
-      view === "admin" ? hints : hints.slice(0, puzzle.nextHintToDisplay)
+      (detail?.hints ?? []).slice(0, puzzle.nextHintToDisplay)
     ),
+  };
+}
+
+/** One of a quest's stops as the quest defines it, for administrators. */
+const questStopSchema = z
+  .object({
+    puzzleName: z.string(),
+    displayName: z.string(),
+    activationCode: z.string().meta({
+      description:
+        "The code that activates the stop, the same for every entry; printed as its QR code.",
+    }),
+    cardWord: z.string().nullable().meta({
+      description:
+        "The word or phrase on the stop's QR card; null if it has none.",
+    }),
+    activatesItself: z.boolean().meta({
+      description:
+        "True if the stop starts as soon as an entry reaches it, with no code to find; it has no QR card.",
+    }),
+    solutionText: z.string().meta({
+      description: "The solution as shown once solved.",
+    }),
+    hints: z.array(hintDefinitionSchema).meta({
+      description: "All of the puzzle's hints, in the order they're revealed.",
+    }),
+  })
+  .meta({ id: "QuestStop" });
+
+/**
+ * Makes the resource for one of a quest's stops as the quest defines it.
+ * @param stop the stop
+ * @returns the resource
+ */
+function toQuestStopResource(stop: QuestService.QuestStop) {
+  const detail = stop.puzzleDetail;
+  return {
+    puzzleName: stop.puzzleName,
+    displayName: detail?.displayName ?? stop.puzzleName,
+    activationCode: stop.activationCode,
+    cardWord: stop.cardWord || null,
+    activatesItself: stop.activatesItself,
+    solutionText: detail?.solutionDisplayText ?? "",
+    hints: toHintDefinitions(detail?.hints ?? []),
   };
 }
 
@@ -551,9 +572,25 @@ export const questSchema = z
       description:
         "Whether the puzzle master's messages are texted to players who have the app, as well as shown in it; false unless turned on. Only for administrators.",
     }),
+    template: z.boolean().optional().meta({
+      description:
+        "True if the quest is a template: no one plays it, so it has no entries, and players get copies of it. Only for administrators.",
+    }),
+    startCopies: z.boolean().optional().meta({
+      description:
+        "For a template: whether a player's copy starts as soon as it's made, rather than waiting to be started. Only for administrators, and only on templates.",
+    }),
+    forNewPlayers: z.boolean().optional().meta({
+      description:
+        "For a template: whether every new player gets a copy when they sign up. Only for administrators, and only on templates.",
+    }),
+    stops: z.array(questStopSchema).optional().meta({
+      description:
+        "The quest's stops, in order, as the quest defines them: each one's code, card word, setting, solution and hints. Entries have each one's progress. Only for administrators.",
+    }),
     entries: z.array(questEntrySchema).meta({
       description:
-        "The users and teams playing the quest, in order, each with its own progress. A player sees only their own entry.",
+        "The users and teams playing the quest, in order, each with its own progress and what it has earned. A player sees only their own entry. A template has none.",
     }),
   })
   .meta({ id: "Quest" });
@@ -617,7 +654,7 @@ function toQuestEntryResource(
       challenge: Boolean(message.challengeId),
     })),
     challenge: toEntryChallengeResource(quest.challenge, view),
-    puzzles: quest.puzzles.map((puzzle) => toQuestPuzzleResource(puzzle, view)),
+    puzzles: quest.puzzles.map(toQuestPuzzleResource),
     progress: toProgress(quest.getProgress()),
   };
 }
@@ -694,31 +731,48 @@ export const challengeAnswerSchema = z
   .meta({ id: "ChallengeAnswer" });
 
 /**
- * Makes a quest's resource.
- * @param entries the quest, as seen through each of the entries to show, in
- *  order (from getQuestEntries); there is at least one
- * @param view who it's for: an administrator sees everything; a player, their
- *  own entry as players see it
+ * Makes a quest's resource for a player: their own entry, as found for them.
+ * @param entries the quest, as seen through the player's entry
  * @returns the resource
  */
-export function toQuestResource(
-  entries: readonly QuestService.Quest[],
-  view: "admin" | "player"
-) {
+export function toPlayerQuestResource(entries: readonly QuestService.Quest[]) {
   const [quest] = entries;
-  // A player sees only their own entry, so their rank can't be known here.
-  const ranks = view === "admin" ? ranksOf(entries) : undefined;
   return {
     questName: quest.name,
     displayName: quest.displayName,
-    ...(view === "admin"
+    // A player sees only their own entry, so their rank can't be known here.
+    entries: entries.map((entry) =>
+      toQuestEntryResource(entry, "player", undefined)
+    ),
+  };
+}
+
+/**
+ * Makes a quest's resource for an administrator: how it's defined, with its
+ * stops, and every entry's progress (none, for a template).
+ * @param quest the quest, with its entries
+ * @returns the resource
+ */
+export function toQuestResource({
+  definition,
+  entries,
+}: QuestService.QuestWithEntries) {
+  const ranks = ranksOf(entries);
+  return {
+    questName: definition.name,
+    displayName: definition.displayName,
+    visibility: definition.visibility,
+    textPlayersWithApp: definition.textAppPlayers,
+    template: definition.template,
+    ...(definition.template
       ? {
-          visibility: quest.visibility,
-          textPlayersWithApp: quest.textAppPlayers,
+          startCopies: definition.startCopies,
+          forNewPlayers: definition.forNewPlayers,
         }
       : {}),
+    stops: definition.stops.map(toQuestStopResource),
     entries: entries.map((entry) =>
-      toQuestEntryResource(entry, view, ranks?.get(entry))
+      toQuestEntryResource(entry, "admin", ranks.get(entry))
     ),
   };
 }
@@ -1222,22 +1276,36 @@ export const staffQuestSummarySchema = z
   })
   .meta({ id: "StaffQuestSummary" });
 
-/** One of a quest's stops, with an entry's progress on it, as staff see it. */
-const staffStopSchema = z
+/**
+ * One of a quest's stops as staff see it defined: what they need to run it,
+ * but not how to solve it.
+ */
+const staffQuestStopSchema = z
   .object({
     puzzleName: z.string(),
     displayName: z.string(),
-    status: stopStatusSchema,
-    statusDescription,
     activationCode: z.string().meta({
       description:
-        "The code that unlocks the stop, which staff show the players as a QR code.",
+        "The code that unlocks the stop, the same for every entry, which staff show the players as a QR code.",
     }),
-    skipped,
-    hintsRevealed,
+    activatesItself: z.boolean().meta({
+      description:
+        "True if the stop starts as soon as an entry reaches it, with no code to show.",
+    }),
     hintCount: z.number().int().nonnegative().meta({
       description: "How many hints the puzzle has.",
     }),
+  })
+  .meta({ id: "StaffQuestStop" });
+
+/** An entry's progress on one of a quest's stops, as staff see it. */
+const staffStopSchema = z
+  .object({
+    puzzleName: z.string(),
+    status: stopStatusSchema,
+    statusDescription,
+    skipped,
+    hintsRevealed,
     activationTime: time.nullable().meta({
       description: "When the entry activated the stop; null until it has.",
     }),
@@ -1252,8 +1320,8 @@ const staffStopSchema = z
   .meta({ id: "StaffStop" });
 
 /**
- * One of a quest's entries as staff see it: every stop, in order, reached or
- * not, with its live status for the entry.
+ * One of a quest's entries as staff see it: its progress on every stop, in
+ * order, reached or not.
  */
 export const staffQuestEntrySchema = z
   .object({
@@ -1274,6 +1342,10 @@ export const staffQuestSchema = z
   .object({
     questName: z.string(),
     displayName: z.string(),
+    stops: z.array(staffQuestStopSchema).meta({
+      description:
+        "The quest's stops, in order, as defined: the same for every entry.",
+    }),
     entries: z.array(staffQuestEntrySchema),
   })
   .meta({ id: "StaffQuest" });
@@ -1300,18 +1372,17 @@ function staffEntryOf(
 
 /**
  * Makes a quest's resource for the list staff see.
- * @param entries the quest, as seen through each of its entries; there is at
- *  least one
+ * @param quest the quest, as defined, with its entries
  * @returns the resource, built field by field so that nothing else gets in
  */
-export function toStaffQuestSummaryResource(
-  entries: readonly QuestService.Quest[]
-) {
-  const [quest] = entries;
+export function toStaffQuestSummaryResource({
+  definition,
+  entries,
+}: QuestService.QuestWithEntries) {
   const ranks = ranksOf(entries);
   return {
-    questName: quest.name,
-    displayName: quest.displayName,
+    questName: definition.name,
+    displayName: definition.displayName,
     entries: entries.map((entry) => ({
       ...staffEntryOf(entry, ranks),
       progress: toClock(entry.getProgress()),
@@ -1321,28 +1392,34 @@ export function toStaffQuestSummaryResource(
 
 /**
  * Makes a quest's resource as staff see it.
- * @param entries the quest, as seen through each of its entries, with every
- *  puzzle and its details; there is at least one
+ * @param quest the quest, as defined, with its entries, each with every
+ *  puzzle and its details
  * @returns the resource, built field by field so that nothing else gets in
  */
-export function toStaffQuestResource(entries: readonly QuestService.Quest[]) {
-  const [quest] = entries;
+export function toStaffQuestResource({
+  definition,
+  entries,
+}: QuestService.QuestWithEntries) {
   const ranks = ranksOf(entries);
   return {
-    questName: quest.name,
-    displayName: quest.displayName,
+    questName: definition.name,
+    displayName: definition.displayName,
+    stops: definition.stops.map((stop) => ({
+      puzzleName: stop.puzzleName,
+      displayName: stop.puzzleDetail?.displayName ?? stop.puzzleName,
+      activationCode: stop.activationCode,
+      activatesItself: stop.activatesItself,
+      hintCount: stop.puzzleDetail?.hints.length ?? 0,
+    })),
     entries: entries.map((entry) => ({
       ...staffEntryOf(entry, ranks),
       progress: toProgress(entry.getProgress()),
       puzzles: entry.puzzles.map((puzzle) => ({
         puzzleName: puzzle.puzzleName,
-        displayName: puzzle.puzzleDetail?.displayName ?? puzzle.puzzleName,
         status: toStopStatus(puzzle.status),
         statusDescription: puzzle.statusDescription,
-        activationCode: puzzle.activationCode,
         skipped: puzzle.skipped,
         hintsRevealed: puzzle.nextHintToDisplay,
-        hintCount: puzzle.puzzleDetail?.hints.length ?? 0,
         activationTime: timeOrNull(puzzle.activationTime),
         startTime: timeOrNull(puzzle.startTime),
         endTime: timeOrNull(puzzle.endTime),

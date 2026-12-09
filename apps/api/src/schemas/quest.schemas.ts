@@ -42,8 +42,33 @@ const entrants = z
   .min(1, "At least one user or team must play the quest")
   .meta({
     description:
-      "The users and teams playing the quest, in order; at least one. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start.",
+      "The users and teams playing the quest, in order; at least one. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team.",
   });
+
+/**
+ * A quest's entrants when it's created or changed: none for a template, at
+ * least one otherwise (which the service checks, since it depends on whether
+ * the quest is a template).
+ */
+const questEntrants = z.array(entrant).meta({
+  description:
+    "The users and teams playing the quest, in order: at least one, unless the quest is a template, which has none. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start.",
+});
+
+const template = z.boolean().meta({
+  description:
+    "True for a template: no one plays it, so it has no entrants, and players get their own copies of it. A quest can become a template only once it has no entrants; a template becomes an ordinary quest only with entrants given in the same change.",
+});
+
+const startCopies = z.boolean().meta({
+  description:
+    "For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. Ignored for other quests.",
+});
+
+const forNewPlayers = z.boolean().meta({
+  description:
+    "For a template: whether every new player gets a copy when they sign up. Ignored for other quests.",
+});
 
 const visibility = z.enum(["public", "private"]).meta({
   description:
@@ -62,7 +87,10 @@ export const createQuestBody = z
     displayName: displayName.min(1, "Required"),
     visibility: visibility.optional(),
     textPlayersWithApp: textPlayersWithApp.optional(),
-    entrants,
+    template: template.optional(),
+    startCopies: startCopies.optional(),
+    forNewPlayers: forNewPlayers.optional(),
+    entrants: questEntrants.default([]),
     puzzles: z.array(questPuzzle).default([]),
   })
   .transform(({ questName, textPlayersWithApp, ...definition }) => ({
@@ -100,7 +128,10 @@ export const updateQuestBody = z
     displayName: displayName.min(1, "Required").optional(),
     visibility: visibility.optional(),
     textPlayersWithApp: textPlayersWithApp.optional(),
-    entrants: entrants.optional(),
+    template: template.optional(),
+    startCopies: startCopies.optional(),
+    forNewPlayers: forNewPlayers.optional(),
+    entrants: questEntrants.optional(),
     puzzles: z.array(questPuzzle).optional(),
   })
   .transform(({ textPlayersWithApp, ...definition }) => ({

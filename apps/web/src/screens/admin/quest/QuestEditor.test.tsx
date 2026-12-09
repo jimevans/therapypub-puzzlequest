@@ -4,7 +4,13 @@ import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../../api";
-import { aUser, ok, refusal, withOneEntry } from "../../../test/fakes";
+import {
+  aUser,
+  asAdminQuest,
+  ok,
+  refusal,
+  withOneEntry,
+} from "../../../test/fakes";
 import { QuestEditor } from "./QuestEditor";
 
 const STOPPED = {
@@ -63,7 +69,7 @@ const PUZZLES = ["riddle", "cipher", "finale", "lantern", "bell"].map(
 );
 
 /** The quest as the API gives it, played by the Reds alone. */
-const asStored = (quest: typeof QUEST) => withOneEntry(quest);
+const asStored = (quest: typeof QUEST) => asAdminQuest(withOneEntry(quest));
 
 /**
  * Has the API answer with this quest, and everyone and everything.
@@ -75,7 +81,13 @@ function apiWith(
     | ({ questName: string; displayName: string } & Record<string, unknown>)
     | null
 ) {
-  const stored = quest && ("entries" in quest ? quest : withOneEntry(quest));
+  const stored =
+    quest &&
+    asAdminQuest(
+      ("entries" in quest
+        ? quest
+        : withOneEntry(quest)) as unknown as Parameters<typeof asAdminQuest>[0]
+    );
   return vi.spyOn(api, "GET").mockImplementation((async (path: string) => {
     switch (path) {
       case "/quests/{questName}":
@@ -197,6 +209,9 @@ describe("creating a quest", () => {
         questName: "trail",
         displayName: "The Trail",
         visibility: "public",
+        template: false,
+        startCopies: false,
+        forNewPlayers: false,
         entrants: [{ kind: "team", name: "reds" }],
         puzzles: [
           { puzzleName: "lantern", cardWord: "", activatesItself: false },
@@ -204,6 +219,65 @@ describe("creating a quest", () => {
         ],
       },
     });
+  });
+
+  it("makes a template, with no one playing it, and its copies' settings", async () => {
+    const user = userEvent.setup();
+    apiWith(null);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(
+      ok(
+        {
+          questName: "tutorial",
+          displayName: "Learn to Play",
+          visibility: "public",
+          textPlayersWithApp: false,
+          template: true,
+          startCopies: true,
+          forNewPlayers: false,
+          stops: [],
+          entries: [],
+        },
+        201
+      ) as never
+    );
+    const router = show("/quest/new");
+
+    await user.type(await screen.findByLabelText("Name"), "tutorial");
+    await user.type(screen.getByLabelText("Display name"), "Learn to Play");
+    expect(screen.getByLabelText("Add a team or player")).toBeVisible();
+    await user.click(screen.getByLabelText("Template"));
+    // No one plays a template, so there's no one to add.
+    expect(
+      screen.queryByLabelText("Add a team or player")
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByLabelText("Start each copy as soon as it's made")
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/quest/tutorial")
+    );
+    expect(post).toHaveBeenCalledWith("/quests", {
+      body: {
+        questName: "tutorial",
+        displayName: "Learn to Play",
+        visibility: "public",
+        template: true,
+        startCopies: true,
+        forNewPlayers: false,
+        entrants: [],
+        puzzles: [],
+      },
+    });
+  });
+
+  it("doesn't offer to make a quest that players are in a template", async () => {
+    apiWith(QUEST);
+    show("/quest/trail/edit");
+
+    expect(await screen.findByText("riddle-code")).toBeVisible();
+    expect(screen.queryByLabelText("Template")).not.toBeInTheDocument();
   });
 
   it("says what's missing, without saving", async () => {
@@ -272,6 +346,9 @@ describe("editing a quest", () => {
       body: {
         displayName: "The Trail",
         visibility: "public",
+        template: false,
+        startCopies: false,
+        forNewPlayers: false,
         entrants: [{ kind: "team", name: "reds" }],
         puzzles: [
           { puzzleName: "finale", cardWord: "", activatesItself: false },
