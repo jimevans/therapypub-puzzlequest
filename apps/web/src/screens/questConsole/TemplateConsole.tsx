@@ -1,6 +1,7 @@
 import type { Schemas } from "@questoffscreen/api-client";
 import { Link } from "react-router";
 import adminStyles from "../admin/Admin.module.css";
+import { GiveTemplate } from "./GiveTemplate";
 import styles from "./QuestConsole.module.css";
 
 type Quest = Schemas["Quest"];
@@ -74,6 +75,8 @@ export function TemplateConsole({ quest }: { quest: Quest }) {
           </Link>
         </li>
       </ul>
+
+      <GiveTemplate questName={quest.questName} />
 
       <section className={styles.section}>
         <h2>Stops</h2>

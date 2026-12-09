@@ -102,6 +102,19 @@ export const createQuestBody = z
   }));
 export type CreateQuestBody = z.output<typeof createQuestBody>;
 
+/** POST /api/v1/quests/{questName}/assignments */
+export const giveTemplateBody = z.object({
+  players: z
+    .array(requiredText)
+    .min(1, "Name at least one player")
+    .max(100, "Name at most 100 players at a time")
+    .meta({
+      description:
+        "The players to give copies to, by user name, in order. A name given twice counts once.",
+    }),
+});
+export type GiveTemplateBody = z.infer<typeof giveTemplateBody>;
+
 /** POST /api/v1/quests/{questName}/copies */
 export const copyQuestBody = z
   .object({

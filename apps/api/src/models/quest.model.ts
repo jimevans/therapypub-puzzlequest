@@ -263,6 +263,11 @@ const questSchema = new Schema(
      * up. Unset means false.
      */
     forNewPlayers: { type: Boolean, default: false },
+    /**
+     * For a player's copy of a template: the template's name (names never
+     * change). Unset for any other quest.
+     */
+    fromTemplate: { type: String },
   },
   {
     // Saving fails with a VersionError if the quest was saved by someone else

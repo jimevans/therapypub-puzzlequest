@@ -174,6 +174,7 @@ const ROUTES: [string, string, Policy][] = [
   ["patch", "/api/v1/quests/:questName", ADMIN],
   ["delete", "/api/v1/quests/:questName", ADMIN],
   ["post", "/api/v1/quests/:questName/copies", ADMIN],
+  ["post", "/api/v1/quests/:questName/assignments", ADMIN],
   ["post", "/api/v1/quests/:questName/start", ADMIN],
   ["post", "/api/v1/quests/:questName/reset", ADMIN],
   ["post", "/api/v1/quests/:questName/pause", ADMIN],

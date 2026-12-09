@@ -584,6 +584,10 @@ export const questSchema = z
       description:
         "For a template: whether every new player gets a copy when they sign up. Only for administrators, and only on templates.",
     }),
+    fromTemplate: z.string().nullable().optional().meta({
+      description:
+        "For a player's copy of a template: the template's name; null for any other quest. Only for administrators.",
+    }),
     stops: z.array(questStopSchema).optional().meta({
       description:
         "The quest's stops, in order, as the quest defines them: each one's code, card word, setting, solution and hints. Entries have each one's progress. Only for administrators.",
@@ -764,6 +768,7 @@ export function toQuestResource({
     visibility: definition.visibility,
     textPlayersWithApp: definition.textAppPlayers,
     template: definition.template,
+    fromTemplate: definition.fromTemplate ?? null,
     ...(definition.template
       ? {
           startCopies: definition.startCopies,

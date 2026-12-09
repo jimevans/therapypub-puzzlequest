@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ApiError, api, dataOrThrow, messageOf } from "../../api";
 import { questQueryKey, useLiveQuest } from "../../live/useLiveQuest";
@@ -40,7 +40,6 @@ import adminStyles from "../admin/Admin.module.css";
 import { ActivityLog } from "./ActivityLog";
 import styles from "./QuestConsole.module.css";
 import { StopsTable, puzzleLabel } from "./StopsTable";
-import { TemplateConsole } from "./TemplateConsole";
 import { TextMessageDialog } from "./TextMessageDialog";
 import {
   type EntrantRef,
@@ -863,6 +862,14 @@ function Console({ quest }: { quest: Quest }) {
 }
 
 /**
+ * A template's page. Few quests are templates, so its code (with giving it
+ * to players) is downloaded only when one is opened.
+ */
+const TemplateConsole = lazy(async () => ({
+  default: (await import("./TemplateConsole")).TemplateConsole,
+}));
+
+/**
  * A quest's page, as administrators see it at its address: the console for
  * running it, or for a template, which no one plays, how it's defined.
  */
@@ -883,7 +890,9 @@ export default function QuestConsole() {
     return (
       <AdminFrame>
         <title>{`${quest.data.displayName} · Quest Offscreen`}</title>
-        <TemplateConsole quest={quest.data} />
+        <Suspense>
+          <TemplateConsole quest={quest.data} />
+        </Suspense>
       </AdminFrame>
     );
   }

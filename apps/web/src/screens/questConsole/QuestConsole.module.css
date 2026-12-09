@@ -281,3 +281,13 @@ table.stops td {
   margin: 0;
   white-space: pre-wrap;
 }
+
+/* The players chosen to give a template to, each with a way to remove them. */
+.chosen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

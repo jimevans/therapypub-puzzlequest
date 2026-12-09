@@ -4069,6 +4069,153 @@
         }
       }
     },
+    "/quests/{questName}/assignments": {
+      "post": {
+        "operationId": "giveTemplate",
+        "summary": "Give players their own copies of a template",
+        "description": "Makes each named player their own copy of the template: an ordinary quest, named after the template and the player (template-username), with the template's display name, stops and their activation codes (so the template's QR cards serve every copy), settings, and the puzzle master's challenges, played by that player alone. A copy starts at once if the template's startCopies says so; otherwise it waits to be started. A player who already has a copy keeps it and gets no other. Not found for a quest that doesn't exist; wrong-state for one that isn't a template.",
+        "tags": [
+          "Quests"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "questName",
+            "schema": {
+              "type": "string",
+              "description": "The quest's name."
+            },
+            "required": true,
+            "description": "The quest's name."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "players": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "The players to give copies to, by user name, in order. A name given twice counts once."
+                  }
+                },
+                "required": [
+                  "players"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Which players got copies, and which already had one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateGiven"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "/problems/invalid-request: The request isn't valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "/problems/sign-in-required: Sign in to do this.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "/problems/forbidden: Not allowed. /problems/cross-site-request: Request from another site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "/problems/not-found: Not found.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "/problems/wrong-state: Not possible now. /problems/already-exists: Already exists.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "/problems/body-too-large: Request too large.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "/problems/invalid-quest: Quest not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "/problems/unexpected: An unexpected error occurred.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/quests/{questName}": {
       "get": {
         "operationId": "getQuest",
@@ -8973,6 +9120,13 @@
             "description": "For a template: whether every new player gets a copy when they sign up. Only for administrators, and only on templates.",
             "type": "boolean"
           },
+          "fromTemplate": {
+            "description": "For a player's copy of a template: the template's name; null for any other quest. Only for administrators.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "stops": {
             "description": "The quest's stops, in order, as the quest defines them: each one's code, card word, setting, solution and hints. Entries have each one's progress. Only for administrators.",
             "type": "array",
@@ -9501,6 +9655,46 @@
           "totalMs"
         ],
         "description": "How long an entry's players have spent on one stop."
+      },
+      "TemplateGiven": {
+        "type": "object",
+        "properties": {
+          "given": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateCopy"
+            },
+            "description": "The copies made, in the order the players were named."
+          },
+          "alreadyHad": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateCopy"
+            },
+            "description": "The players who already had a copy, which they keep."
+          }
+        },
+        "required": [
+          "given",
+          "alreadyHad"
+        ]
+      },
+      "TemplateCopy": {
+        "type": "object",
+        "properties": {
+          "player": {
+            "type": "string",
+            "description": "The player's user name."
+          },
+          "questName": {
+            "type": "string",
+            "description": "The copy's name."
+          }
+        },
+        "required": [
+          "player",
+          "questName"
+        ]
       },
       "QuestEventPage": {
         "type": "object",

@@ -18,6 +18,14 @@ description at `/api/v1/openapi.json`.
   "Copy for other players"; it can't be started, run, followed or messaged.
 - Staff's view of a quest reads each stop's name, code and hint count once,
   from the quest's stops.
+- A template's page can give players their own copies: choose the players,
+  and each gets a copy with the template's stops and codes, which only they
+  play, started at once if the template says so. A player who already has a
+  copy keeps it, and the page says so.
+- The quest list shows templates in a section of their own, with how many
+  copies each has. Players' copies are left out of the list unless "Show
+  players' copies of templates" is checked; each says which template it's a
+  copy of.
 
 ### The API
 
@@ -39,6 +47,11 @@ description at `/api/v1/openapi.json`.
   texting a template is a `wrong-state` problem; its staff view, spectator
   view and share links are `not-found`, and staff's list leaves it out.
   Copying a template makes an ordinary quest for the entrants given.
+- `POST /quests/{questName}/assignments` gives players (by user name) their
+  own copies of a template, named `<template>-<user name>`, answering which
+  got copies (`given`) and which already had one (`alreadyHad`). A copy's
+  administrator view has `fromTemplate`, the template's name (`null` on
+  other quests).
 
 ## 1.8.0 — 2026-12-08
 
