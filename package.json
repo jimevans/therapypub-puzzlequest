@@ -65,6 +65,11 @@
   "scarfSettings": {
     "enabled": false
   },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.0.38"
+    }
+  },
   "allowScripts": {
     "bcrypt@6.0.0": true,
     "esbuild@0.28.2": true,
