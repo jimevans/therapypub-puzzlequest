@@ -1,5 +1,6 @@
-// A template, as an administrator gives it to players: each gets their own
-// copy, which starts at once, and finds it on their home page.
+// A template, as an administrator gives it to players, and as a new player
+// gets it on signing up: each gets their own copy, which starts at once, and
+// finds it on their home page.
 import {
   ADMIN,
   api,
@@ -107,5 +108,57 @@ describe("giving a template to players", () => {
     await $(`a[href="/quest/${template}-${pat}/puzzle/${puzzle}"]`).click();
     await expect($("#puzzle-content strong")).toHaveText("yes");
     await expect($("#activation-code")).not.toExist();
+  });
+});
+
+describe("a template for new players", () => {
+  const suffix = unique("").slice(1);
+  const template = `tpl-new-${suffix}`;
+  const puzzle = `tpl-new-puzzle-${suffix}`;
+  // Typed with capitals, and kept in lower case.
+  const typed = `New-Player-${suffix}`;
+  const player = typed.toLowerCase();
+  let admin = "";
+
+  before(async () => {
+    admin = await sessionToken(ADMIN);
+    await api("POST", "/puzzles", admin, {
+      puzzleName: puzzle,
+      displayName: "First Steps",
+      text: "Say **ready**",
+      solutionKeyword: "ready",
+      solutionText: "Ready",
+    });
+    await api("POST", "/quests", admin, {
+      questName: template,
+      displayName: "Welcome Aboard",
+      template: true,
+      startCopies: true,
+      forNewPlayers: true,
+      puzzles: [{ puzzleName: puzzle, activatesItself: true }],
+    });
+  });
+
+  // Every player signing up from now on would get a copy, so later specs'
+  // players would have a quest they don't expect.
+  after(async () => {
+    await api("PATCH", `/quests/${template}`, admin, { forNewPlayers: false });
+  });
+
+  it("gives a player signing up a copy, started, on their home page", async () => {
+    await browser.url("/logout");
+    await browser.url("/user/register");
+    await $("#user-name").setValue(typed);
+    await $("#display-name").setValue("New Player");
+    await $("#password").setValue(PASSWORD);
+    await $("#password-confirm").setValue(PASSWORD);
+    await $("#email").setValue(`${player}@example.com`);
+    await $("#sign-up").click();
+
+    const link = $(`a[href="/quest/${template}-${player}"]`);
+    await expect(link).toHaveText("Welcome Aboard");
+    await link.click();
+    await $(`a[href="/quest/${template}-${player}/puzzle/${puzzle}"]`).click();
+    await expect($("#puzzle-content strong")).toHaveText("ready");
   });
 });

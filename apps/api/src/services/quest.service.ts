@@ -55,6 +55,7 @@ import { type Page, type PageQuery, findPage } from "../api/paging.js";
 import * as PuzzleService from "./puzzle.service.js";
 import type { User } from "./user.service.js";
 import { isDuplicateKeyError, unexpectedErrorResult } from "../errors.js";
+import { log } from "../logger.js";
 
 /**
  * The result of a quest service operation; data is a Quest unless the
@@ -2147,6 +2148,44 @@ export async function giveTemplate(
     result.given.push(copy);
   }
   return { status: "success", statusCode: 200, data: result };
+}
+
+/**
+ * Gives a new player a copy of every template for new players, each started
+ * or not as its template says. Signing up must work even when a copy can't
+ * be made, so this never fails: a template it can't give is logged, and the
+ * rest are still given.
+ * @param userName the user name of the new player
+ * @returns when every template has been given or logged
+ */
+export async function giveNewPlayerTemplates(userName: string): Promise<void> {
+  const templates = await QuestModel.find(
+    { template: true, forNewPlayers: true },
+    { name: 1 }
+  )
+    .sort({ name: 1 })
+    .lean();
+  for (const { name } of templates) {
+    try {
+      const given = await giveTemplate(name, [userName]);
+      if (given.status === "error") {
+        // The message names the player, so only the reason is logged.
+        log().error(
+          {
+            event: "new-player-copy-failed",
+            template: name,
+            reason: given.reason,
+          },
+          "couldn't give a new player a copy of a template"
+        );
+      }
+    } catch (err) {
+      log().error(
+        { event: "new-player-copy-failed", template: name, err },
+        "couldn't give a new player a copy of a template"
+      );
+    }
+  }
 }
 
 /**

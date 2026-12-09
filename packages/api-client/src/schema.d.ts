@@ -104,7 +104,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up, or create a user
-         * @description Anyone may sign up, as a player. An administrator creating a user may also choose its role. A verification email is sent to the address.
+         * @description Anyone may sign up, as a player. An administrator creating a user may also choose its role. A verification email is sent to the address. A new player gets a copy of every template for new players.
          */
         post: operations["createUser"];
         delete?: never;

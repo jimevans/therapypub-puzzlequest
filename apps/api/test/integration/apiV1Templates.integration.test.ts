@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 import request from "supertest";
+import { recordLogs } from "../logs.js";
 import { startSessions } from "../sessions.js";
 
 const { createApp } = await import("../../src/createApp.js");
@@ -472,5 +473,118 @@ describe("giving a template to players", () => {
     ).send({ players: ["player"] });
 
     expect(response.status).toBe(403);
+  });
+});
+
+describe("signing up", () => {
+  function signUp(userName: string) {
+    return request(app).post("/api/v1/users").send({
+      userName,
+      displayName: "Newcomer",
+      email: "newcomer@example.com",
+      password: "a long enough password",
+    });
+  }
+
+  async function addTemplate(
+    questName: string,
+    settings: { startCopies?: boolean; forNewPlayers?: boolean }
+  ) {
+    await as("admin", "post", "/quests")
+      .send({
+        questName,
+        displayName: questName,
+        template: true,
+        ...settings,
+        puzzles: [{ puzzleName: "welcome", activationCode: "code" }],
+      })
+      .expect(201);
+  }
+
+  async function copiesOf(userName: string) {
+    return (
+      await QuestModel.find(
+        { "entries.assignee.id": (await UserModel.findOne({ userName }))?._id },
+        { name: 1, fromTemplate: 1 }
+      )
+        .sort({ name: 1 })
+        .lean()
+    ).map(({ name, fromTemplate }) => ({ name, fromTemplate }));
+  }
+
+  it("gives a new player a copy of each template for new players, started as each says", async () => {
+    await addTemplate("basics", { forNewPlayers: true });
+    await addTemplate("advanced", { startCopies: true });
+
+    const response = await signUp("newcomer");
+
+    expect(response.status).toBe(201);
+    expect(await copiesOf("newcomer")).toEqual([
+      { name: "basics-newcomer", fromTemplate: "basics" },
+      { name: "tutorial-newcomer", fromTemplate: "tutorial" },
+    ]);
+    const started = bodyOf(
+      await as("admin", "get", "/quests/tutorial-newcomer")
+    );
+    expect(started.entries[0].status).toBe("inProgress");
+    const waiting = bodyOf(await as("admin", "get", "/quests/basics-newcomer"));
+    expect(waiting.entries[0].status).toBe("notStarted");
+  });
+
+  it("names the copy for the user name as it's kept, in lower case", async () => {
+    const response = await signUp("NewComer");
+
+    expect(response.status).toBe(201);
+    expect(bodyOf(response).userName).toBe("newcomer");
+    expect(response.headers.location).toBe("/api/v1/users/newcomer");
+    expect(await copiesOf("newcomer")).toEqual([
+      { name: "tutorial-newcomer", fromTemplate: "tutorial" },
+    ]);
+  });
+
+  it("gives staff and administrators an administrator creates no copies", async () => {
+    for (const role of ["staff", "admin"]) {
+      await as("admin", "post", "/users")
+        .send({
+          userName: `new-${role}`,
+          displayName: role,
+          email: `new-${role}@example.com`,
+          password: "a long enough password",
+          role,
+        })
+        .expect(201);
+      expect(await copiesOf(`new-${role}`)).toEqual([]);
+    }
+  });
+
+  it("still signs the player up when a copy can't be made, giving the rest and logging why", async () => {
+    await addTemplate("basics", { forNewPlayers: true });
+    // The copy's name is taken by a quest that isn't a copy.
+    await as("admin", "post", "/quests")
+      .send({
+        questName: "basics-newcomer",
+        displayName: "Someone else's",
+        entrants: [{ kind: "player", name: "helper" }],
+      })
+      .expect(201);
+    const logs = recordLogs();
+
+    const response = await signUp("newcomer");
+
+    expect(response.status).toBe(201);
+    expect(await copiesOf("newcomer")).toEqual([
+      { name: "tutorial-newcomer", fromTemplate: "tutorial" },
+    ]);
+    const failures = logs.filter(
+      (entry) => entry.event === "new-player-copy-failed"
+    );
+    expect(failures).toEqual([
+      expect.objectContaining({
+        level: "error",
+        template: "basics",
+        reason: "already-exists",
+      }),
+    ]);
+    expect(JSON.stringify(failures)).not.toContain("newcomer");
   });
 });

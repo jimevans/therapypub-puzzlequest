@@ -8,6 +8,14 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Players
+
+- A new player gets their own copy of every template for new players when
+  they sign up, on the website or in either app, started at once if the
+  template says so. The apps need no update for it.
+- Signing up with capitals in the user name no longer fails after making the
+  account; the name is kept in lower case, as before.
+
 ### Administrators
 
 - A quest can be a template: no one plays it, and players get their own
@@ -52,6 +60,10 @@ description at `/api/v1/openapi.json`.
   got copies (`given`) and which already had one (`alreadyHad`). A copy's
   administrator view has `fromTemplate`, the template's name (`null` on
   other quests).
+- `POST /users` gives a new player a copy of every template with
+  `forNewPlayers`. A copy that can't be made is logged, and the sign-up still
+  succeeds. A user name with capitals is answered as kept, in lower case,
+  rather than `not-found`.
 
 ## 1.8.0 — 2026-12-08
 
