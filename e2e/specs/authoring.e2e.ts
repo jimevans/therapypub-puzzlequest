@@ -198,11 +198,28 @@ describe("authoring", () => {
     const handle = await $('button[aria-label="Move A Text Puzzle"]');
     const target = await $('button[aria-label="Move A Renamed Puzzle"]');
     const pointer = () => browser.action("pointer", { id: "dragging" });
-    await pointer()
-      .move({ origin: handle })
-      .down()
-      .move({ origin: handle, y: -10, duration: 100 })
-      .perform(true);
+    // The page can still be settling after the keyboard move (Firefox was
+    // seen to shift the handle 45 pixels between finding it and pressing),
+    // so a press can land beside the handle. The dragged row has a class of
+    // its own, so a press that started no drag is let go and made again.
+    const dragging = () =>
+      browser.execute(() =>
+        Array.from(document.querySelectorAll("#stops li")).some(
+          (row) => row.className !== ""
+        )
+      );
+    await browser.waitUntil(async () => {
+      await pointer()
+        .move({ origin: handle })
+        .down()
+        .move({ origin: handle, y: -10, duration: 100 })
+        .perform(true);
+      if (await dragging()) {
+        return true;
+      }
+      await pointer().up().perform(true);
+      return false;
+    });
     await browser.waitUntil(async () => {
       await pointer().move({ origin: target, duration: 100 }).perform(true);
       return (await announced()).includes(
