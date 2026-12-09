@@ -9,10 +9,21 @@ describe("the service worker", () => {
   it("opens a page from its copy on a repeat visit", async () => {
     await browser.url("/login");
     await expect($("#login")).toBeDisplayed();
-    await browser.waitUntil(() =>
-      browser.execute(async () =>
-        Boolean((await navigator.serviceWorker.ready).active)
-      )
+    // The worker registers once the page has loaded, then installs and
+    // activates in the background, which a new browser profile can take many
+    // seconds over. So the test asks, again and again, whether it's active
+    // yet, rather than waiting inside one script, which a browser stops after
+    // 30 seconds.
+    await browser.waitUntil(
+      () =>
+        browser.execute(async () =>
+          Boolean((await navigator.serviceWorker.getRegistration())?.active)
+        ),
+      {
+        timeout: 120000,
+        interval: 500,
+        timeoutMsg: "the service worker didn't become active",
+      }
     );
 
     await browser.url("/user/password/forgot");
