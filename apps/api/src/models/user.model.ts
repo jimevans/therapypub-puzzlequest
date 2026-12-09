@@ -17,20 +17,26 @@ export type AuthorizationLevel =
 const userSchema = new Schema({
   /** The organization the user belongs to. */
   organizationId: organizationField,
-  /** The unique name of the user. */
+  /**
+   * The unique name of the user. Kept in lower case, and found in any case:
+   * Mongoose lowers what's saved and what's looked for alike (though not in
+   * an aggregation pipeline).
+   */
   userName: {
     type: String,
     required: true,
+    lowercase: true,
   },
   /** The display name of the user. */
   displayName: {
     type: String,
     required: true,
   },
-  /** The email address of the user. */
+  /** The email address of the user. Kept in lower case, as userName is. */
   email: {
     type: String,
     required: true,
+    lowercase: true,
   },
   /** The phone number of the user. */
   phone: {

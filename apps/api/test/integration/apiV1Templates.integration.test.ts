@@ -378,6 +378,20 @@ describe("giving a template to players", () => {
     expect(players).not.toHaveProperty("fromTemplate");
   });
 
+  it("names each copy for the player as kept, whatever case they're given in", async () => {
+    const response = await give(["Player"]);
+
+    expect(bodyOf(response)).toEqual({
+      given: [{ player: "player", questName: "tutorial-player" }],
+      alreadyHad: [],
+    });
+    expect(
+      bodyOf(await give(["PLAYER"])).alreadyHad.map(
+        (copy: { questName: string }) => copy.questName
+      )
+    ).toEqual(["tutorial-player"]);
+  });
+
   it("leaves copies waiting to be started when the template says so", async () => {
     await as("admin", "patch", "/quests/tutorial")
       .send({ startCopies: false })

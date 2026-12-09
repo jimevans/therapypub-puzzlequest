@@ -15,6 +15,9 @@ description at `/api/v1/openapi.json`.
   template says so. The apps need no update for it.
 - Signing up with capitals in the user name no longer fails after making the
   account; the name is kept in lower case, as before.
+- User names and email addresses don't depend on case anywhere: they're kept
+  in lower case however they're written, and found in any case, so a player
+  reaches their own account at `/users/NewComer` as at `/users/newcomer`.
 
 ### Administrators
 
@@ -64,6 +67,9 @@ description at `/api/v1/openapi.json`.
   `forNewPlayers`. A copy that can't be made is logged, and the sign-up still
   succeeds. A user name with capitals is answered as kept, in lower case,
   rather than `not-found`.
+- User names and email addresses are matched in any case wherever the API
+  takes them (paths, entrants, players given copies, sign-in), and answered
+  in lower case, as they're kept.
 
 ## 1.8.0 — 2026-12-08
 

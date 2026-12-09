@@ -204,7 +204,9 @@ export const liveTicketRateLimiter = rateLimit({
 export const verificationEmailRateLimiter = rateLimit({
   windowMs: FIFTEEN_MINUTES,
   limit: 3,
-  keyGenerator: (req) => String(req.params.userName ?? ""),
+  // In lower case, as user names are kept, so changing its case doesn't get
+  // around the limit.
+  keyGenerator: (req) => String(req.params.userName ?? "").toLowerCase(),
   standardHeaders: "draft-8",
   legacyHeaders: false,
   handler,
