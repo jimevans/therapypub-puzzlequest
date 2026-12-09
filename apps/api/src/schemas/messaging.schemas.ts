@@ -88,8 +88,13 @@ export const incomingCallBody = z.object({
 });
 export type IncomingCallBody = z.infer<typeof incomingCallBody>;
 
+/**
+ * OptOutType is STOP, START or HELP for a text that asks one of those, sent
+ * only when the Messaging Service has Advanced Opt-Out turned on.
+ */
 export const incomingTextBody = z.object({
   From: z.string().default(""),
   Body: z.string().default(""),
+  OptOutType: z.string().optional(),
 });
 export type IncomingTextBody = z.infer<typeof incomingTextBody>;

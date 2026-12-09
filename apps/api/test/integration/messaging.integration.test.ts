@@ -22,10 +22,6 @@ import { startSessions } from "../sessions.js";
 import { entryIdOf, userIdsOf } from "../references.js";
 import Twilio from "twilio";
 
-// The service waits between outgoing messages to respect carrier limits.
-vi.mock("timers/promises", () => ({ setTimeout: vi.fn(async () => {}) }));
-
-const { setTimeout: throttle } = await import("timers/promises");
 const { config } = await import("../../src/config.js");
 const { createApp } = await import("../../src/createApp.js");
 const { PuzzleModel } = await import("../../src/models/puzzle.model.js");
@@ -125,6 +121,10 @@ async function createQuest(
     puzzles: [{ puzzleName: "colors" }],
   });
   expect(result.status).toBe("success");
+}
+
+async function smsOf(userName: string) {
+  return (await UserModel.findOne({ userName }).lean())!.sms;
 }
 
 async function storedQuest(name: string) {
@@ -493,7 +493,7 @@ describe("POST /api/v1/webhooks/twilio/messages", () => {
     expect(response.status).toBe(200);
     expect(response.type).toBe("text/xml");
     expect(response.text).toBe(
-      '<?xml version="1.0" encoding="UTF-8"?><Response><Message>From the PuzzleQuest Game\n\nYour next clue is under the mat.\n\nReply \'STOP\' to unsubscribe</Message></Response>'
+      '<?xml version="1.0" encoding="UTF-8"?><Response><Message>From Quest Offscreen by The PuzzleQuest Game\n\nYour next clue is under the mat.\n\nReply \'STOP\' to unsubscribe</Message></Response>'
     );
     expect(
       (await storedQuest("player-quest")).entries[0]!.challenge
@@ -519,7 +519,7 @@ describe("POST /api/v1/webhooks/twilio/messages", () => {
     const response = await text("+15551230001", "ready");
 
     expect(response.text).toContain(
-      "The PuzzleMaster is not expecting to hear from you at this time."
+      "The puzzle master is not expecting to hear from you at this time."
     );
   });
 
@@ -557,6 +557,159 @@ describe("POST /api/v1/webhooks/twilio/messages", () => {
     expect(response.text).toContain(
       "You are not a registered user of this service"
     );
+  });
+
+  it("says a challenge a teammate answered a moment before is already answered", async () => {
+    await createQuest("team-quest", "team-a");
+    await QuestService.startQuest("team-quest");
+    await setChallenge(
+      "team-quest",
+      await entryIdOf("team-quest"),
+      "Onward",
+      "Well done"
+    );
+    // The teammate's answer lands between finding the challenge and recording
+    // this one.
+    const updateOne = QuestModel.updateOne.bind(QuestModel);
+    vi.spyOn(QuestModel, "updateOne").mockImplementationOnce(((
+      ...args: Parameters<typeof QuestModel.updateOne>
+    ) =>
+      QuestModel.collection
+        .updateOne(
+          { name: "team-quest" },
+          { $set: { "entries.0.challenge.answeredAt": new Date() } }
+        )
+        .then(() => updateOne(...args))) as typeof QuestModel.updateOne);
+
+    const response = await text("+15551230002", "onward");
+
+    expect(response.text).toContain(
+      "This challenge has already been answered."
+    );
+  });
+
+  it("asks the sender to try again when the database fails, logging why", async () => {
+    const logs = recordLogs();
+    vi.spyOn(UserModel, "find").mockRejectedValueOnce(new Error("offline"));
+
+    const response = await text("+15551230001", "ready");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain(
+      "The puzzle master couldn't check your answer just now."
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({ level: "error", event: "text-failed" })
+    );
+  });
+
+  it("never answers for players without a phone number when the sender is missing", async () => {
+    await UserModel.create(user("phoneless", ""));
+    await createQuest("phoneless-quest", "phoneless");
+    await QuestService.startQuest("phoneless-quest");
+    await setChallenge(
+      "phoneless-quest",
+      await entryIdOf("phoneless-quest"),
+      "Ready",
+      "Confirmed"
+    );
+
+    const response = await text("", "ready");
+
+    expect(response.text).toContain(
+      "You are not a registered user of this service"
+    );
+    expect(
+      (await storedQuest("phoneless-quest")).entries[0]!.challenge?.answeredAt
+    ).toBeUndefined();
+  });
+
+  it("logs what became of an answer, but no sender's number", async () => {
+    const logs = recordLogs();
+
+    await text("+15551230001", "ready");
+
+    expect(logs).toContainEqual(
+      expect.objectContaining({ event: "text-answered", outcome: "right" })
+    );
+    expect(JSON.stringify(logs)).not.toContain("5551230001");
+  });
+
+  describe("about texting itself", () => {
+    const EMPTY_REPLY = '<?xml version="1.0" encoding="UTF-8"?><Response/>';
+
+    it.each(["STOP", " stop ", "Unsubscribe", "cancel", "END", "quit"])(
+      "turns off texts for everyone with the number on %j, without answering or replying",
+      async (body) => {
+        await UserModel.create(
+          user("same-phone", "+15551230001", { sms: true })
+        );
+
+        const response = await text("+15551230001", body);
+
+        expect(response.text).toBe(EMPTY_REPLY);
+        expect(await smsOf("player")).toBe(false);
+        expect(await smsOf("same-phone")).toBe(false);
+        expect(await smsOf("teammate")).toBe(true);
+        expect(
+          (await storedQuest("player-quest")).entries[0]!.challenge?.answeredAt
+        ).toBeUndefined();
+      }
+    );
+
+    it.each(["START", "unstop"])(
+      "turns texts back on for the number on %j",
+      async (body) => {
+        await text("+15551230001", "STOP");
+
+        const response = await text("+15551230001", body);
+
+        expect(response.text).toBe(EMPTY_REPLY);
+        expect(await smsOf("player")).toBe(true);
+      }
+    );
+
+    it("follows what Twilio says a text asks, when it says", async () => {
+      const response = await sendWebhook("/api/v1/webhooks/twilio/messages", {
+        From: "+15551230001",
+        Body: "please stop now",
+        OptOutType: "STOP",
+      });
+
+      expect(response.text).toBe(EMPTY_REPLY);
+      expect(await smsOf("player")).toBe(false);
+    });
+
+    it("leaves HELP to Twilio, changing nothing", async () => {
+      const response = await text("+15551230001", "help");
+
+      expect(response.text).toBe(EMPTY_REPLY);
+      expect(await smsOf("player")).toBe(true);
+      expect(
+        (await storedQuest("player-quest")).entries[0]!.challenge?.answeredAt
+      ).toBeUndefined();
+    });
+
+    it("takes YES as an answer, since a challenge may ask for one", async () => {
+      await setChallenge(
+        "player-quest",
+        await entryIdOf("player-quest"),
+        "Yes",
+        "Agreed"
+      );
+
+      const response = await text("+15551230001", "YES");
+
+      expect(response.text).toContain("Agreed");
+      expect(await smsOf("player")).toBe(true);
+    });
+
+    it("leaves a phrase that only contains a keyword to the challenge", async () => {
+      const response = await text("+15551230001", "stop ready");
+
+      expect(response.text).toContain("Your next clue is under the mat.");
+      expect(await smsOf("player")).toBe(true);
+    });
   });
 });
 
@@ -612,6 +765,30 @@ describe("POST /api/v1/quests/{questName}/{teams|players}/{entrant}/text-message
       .send(body);
   }
 
+  /**
+   * Makes the Twilio API refuse texts to one number, as it does, and accept
+   * the rest.
+   * @param to the number
+   * @param code Twilio's error code
+   */
+  function twilioFails(to: string, code: number) {
+    vi.mocked(Twilio.RequestClient.prototype.request).mockImplementation(
+      async (options) => {
+        twilioRequests.push(options);
+        const refused = (options.data as { To: string }).To === to;
+        return {
+          statusCode: refused ? 400 : 201,
+          body: JSON.stringify(
+            refused
+              ? { code, message: `Not sent to ${to}`, status: 400 }
+              : { sid: `SM${"2".repeat(32)}`, status: "queued" }
+          ),
+          headers: {},
+        };
+      }
+    );
+  }
+
   it("texts each team member who accepts texts, through the Twilio API", async () => {
     await createQuest("team-quest", "team-a");
     await QuestService.startQuest("team-quest");
@@ -634,10 +811,9 @@ describe("POST /api/v1/quests/{questName}/{teams|players}/{entrant}/text-message
       data: {
         To: "+15551230002",
         MessagingServiceSid: MESSAGING_SERVICE_SID,
-        Body: "From the PuzzleQuest Game Check the garden.\n\nReply 'STOP' to unsubscribe",
+        Body: "From Quest Offscreen by The PuzzleQuest Game\n\nCheck the garden.\n\nReply 'STOP' to unsubscribe",
       },
     });
-    expect(throttle).toHaveBeenCalledWith(5000);
     const [entry] = (await storedQuest("team-quest")).entries;
     expect(entry!.challenge).toMatchObject({
       message: "Check the garden.",
@@ -738,7 +914,7 @@ describe("POST /api/v1/quests/{questName}/{teams|players}/{entrant}/text-message
     expect(twilioRequests).toHaveLength(0);
   });
 
-  it("reports a Twilio API error without its details, which it logs", async () => {
+  it("reports a Twilio API error without its details, logging its code but no number", async () => {
     const logs = recordLogs();
     await createQuest("player-quest", "player");
     await QuestService.startQuest("player-quest");
@@ -761,17 +937,80 @@ describe("POST /api/v1/quests/{questName}/{teams|players}/{entrant}/text-message
     expect(response.status).toBe(502);
     expect(JSON.parse(response.text)).toMatchObject({
       type: "/problems/messaging-failed",
-      detail: "An unexpected error occurred",
+      detail:
+        "1 of 1 text messages couldn't be sent; the message is shown in the app",
     });
     expect(logs).toContainEqual(
       expect.objectContaining({
         level: "error",
-        msg: "sendOutgoingTextMessage failed",
-        err: expect.objectContaining({
-          message: "The 'To' number is not a valid phone number.",
-        }),
+        event: "text-not-sent",
+        code: 21211,
+        status: 400,
       })
     );
+    expect(JSON.stringify(logs)).not.toContain("5551230001");
+  });
+
+  it("texts every number, even after one fails, and says how many failed", async () => {
+    await QuestService.createQuest({
+      name: "race",
+      entrants: [
+        { kind: "team", name: "team-a" },
+        { kind: "user", name: "player" },
+      ],
+      puzzles: [{ puzzleName: "colors" }],
+    });
+    await QuestService.startQuest("race");
+    twilioFails("+15551230001", 21211);
+
+    const response = await request(app)
+      .post("/api/v1/quests/race/text-messages")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ message: "Meet at the fountain." });
+
+    expect(response.status).toBe(502);
+    expect(JSON.parse(response.text).detail).toBe(
+      "1 of 2 text messages couldn't be sent; the message is shown in the app"
+    );
+    expect(
+      twilioRequests.map((sent) => (sent.data as { To: string }).To).sort()
+    ).toEqual(["+15551230001", "+15551230002"]);
+    // Kept for the app and the console all the same.
+    for (const entry of (await storedQuest("race")).entries) {
+      expect(entry.messages.map(({ text }) => text)).toEqual([
+        "Meet at the fountain.",
+      ]);
+    }
+  });
+
+  it("stops texting a number that has opted out, and doesn't count it as failed", async () => {
+    await QuestService.createQuest({
+      name: "race",
+      entrants: [
+        { kind: "team", name: "team-a" },
+        { kind: "user", name: "player" },
+      ],
+      puzzles: [{ puzzleName: "colors" }],
+    });
+    await QuestService.startQuest("race");
+    twilioFails("+15551230001", 21610);
+    const logs = recordLogs();
+
+    const response = await request(app)
+      .post("/api/v1/quests/race/text-messages")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ message: "Meet at the fountain." });
+
+    expect(response.status).toBe(204);
+    expect(
+      twilioRequests.map((sent) => (sent.data as { To: string }).To).sort()
+    ).toEqual(["+15551230001", "+15551230002"]);
+    expect(await smsOf("player")).toBe(false);
+    expect(await smsOf("teammate")).toBe(true);
+    expect(logs).toContainEqual(
+      expect.objectContaining({ event: "text-opted-out" })
+    );
+    expect(JSON.stringify(logs)).not.toContain("5551230001");
   });
 
   it("refuses when no one on the quest accepts texts", async () => {

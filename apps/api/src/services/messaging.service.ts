@@ -1,4 +1,3 @@
-import { setTimeout } from "timers/promises";
 import Twilio from "twilio";
 import { config } from "../config.js";
 import { QuestModel, QuestStatus } from "../models/quest.model.js";
@@ -10,8 +9,10 @@ import * as PushService from "./push.service.js";
 import * as SessionService from "./session.service.js";
 import * as WebSocketService from "./websocket.service.js";
 import type { ServiceResult } from "../types.js";
-import { unexpectedErrorResult } from "../errors.js";
 import { log } from "../logger.js";
+
+/** Twilio's error for a text to a number that has opted out of texts. */
+const TWILIO_OPTED_OUT = 21610;
 
 /** How the puzzle master speaks on the phone. */
 const PUZZLE_MASTER_VOICE = { voice: "Polly.Emma", language: "en-GB" } as const;
@@ -143,71 +144,212 @@ export async function respondToVoiceCall(
 }
 
 /**
- * Builds the reply to an incoming text message, as an answer to the
- * challenge the sender's entries in quests in progress (their own, or their
- * team's) are waiting for.
+ * The keywords carriers require every texting service to honour, as Twilio
+ * recognises them by default: a message that is only one of these, in any
+ * case, is a request about texting, never an answer. Twilio replies to them
+ * itself, and blocks texts to a number that has opted out until it opts in
+ * again. YES opts in too, for Twilio, but is left out here, where it is more
+ * likely an answer: a message's OptOutType, when Twilio sends one, says so.
+ */
+const OPT_OUT_KEYWORDS = new Set([
+  "STOP",
+  "STOPALL",
+  "UNSUBSCRIBE",
+  "CANCEL",
+  "END",
+  "QUIT",
+  "REVOKE",
+  "OPTOUT",
+]);
+const OPT_IN_KEYWORDS = new Set(["START", "UNSTOP"]);
+const HELP_KEYWORDS = new Set(["HELP", "INFO"]);
+
+/** What a text about texting asks for. */
+type TextingRequest = "STOP" | "START" | "HELP";
+
+/**
+ * Finds what a text asks about texting, if it does.
+ * @param body the text, trimmed
+ * @param optOutType what Twilio says it asks, when Advanced Opt-Out is on
+ * @returns the request, or undefined if the text is something else
+ */
+function textingRequestOf(
+  body: string,
+  optOutType: string | undefined
+): TextingRequest | undefined {
+  const said = (optOutType ?? "").toUpperCase();
+  if (said === "STOP" || said === "START" || said === "HELP") {
+    return said;
+  }
+  const word = body.toUpperCase();
+  if (OPT_OUT_KEYWORDS.has(word)) return "STOP";
+  if (OPT_IN_KEYWORDS.has(word)) return "START";
+  if (HELP_KEYWORDS.has(word)) return "HELP";
+  return undefined;
+}
+
+/**
+ * Records whether a phone number's users accept texts, as its owner asked
+ * by text, or as Twilio reports.
+ * @param phoneNumber the number
+ * @param sms true if they accept texts
+ * @returns how many users have the number
+ */
+async function setTextConsent(
+  phoneNumber: string,
+  sms: boolean
+): Promise<number> {
+  const updated = await UserModel.updateMany(
+    { phone: phoneNumber },
+    { $set: { sms } }
+  );
+  return updated.matchedCount;
+}
+
+/** How texts from the puzzle master begin and end, naming the business as registered with the carriers. */
+function signed(text: string): string {
+  return `From Quest Offscreen by The PuzzleQuest Game\n\n${text}\n\nReply 'STOP' to unsubscribe`;
+}
+
+const NOT_REGISTERED_TEXT = "You are not a registered user of this service.";
+const NOT_EXPECTED_TEXT =
+  "The puzzle master is not expecting to hear from you at this time.";
+const ALREADY_ANSWERED_TEXT = "This challenge has already been answered.";
+const WRONG_ANSWER_TEXT = "Your response was incorrect.";
+const NOT_CHECKED_TEXT =
+  "The puzzle master couldn't check your answer just now. Please try again in a few minutes, or contact an administrator for assistance.";
+
+/**
+ * Builds the reply to an incoming text message. STOP and START (and the
+ * other keywords carriers require) turn the sender's consent to texts off or
+ * on, and get no reply of ours, since Twilio sends its own; so does HELP.
+ * Any other text answers the challenge the sender's entries in quests in
+ * progress (their own, or their team's) are waiting for. This never fails:
+ * if checking goes wrong, the sender is asked to try again, and why is
+ * logged.
  * @param initiatingPhoneNumber the sender's number in E.164 format, from Twilio
  * @param incomingMessage the text of the message
+ * @param optOutType what Twilio says the text asks about texting, if anything
  * @returns the TwiML reply
  */
 export async function respondToTextMessage(
-  initiatingPhoneNumber: string,
-  incomingMessage: string
-): Promise<ServiceResult<string>> {
+  initiatingPhoneNumber: string | undefined,
+  incomingMessage: string,
+  optOutType?: string
+): Promise<string> {
   const messageBody = incomingMessage.trim();
   const messageResponse = new Twilio.twiml.MessagingResponse();
   const reply = (text: string) => {
-    messageResponse.message(
-      `From the PuzzleQuest Game\n\n${text}\n\nReply 'STOP' to unsubscribe`
-    );
-    return {
-      status: "success" as const,
-      statusCode: 200,
-      data: messageResponse.toString(),
-    };
+    messageResponse.message(signed(text));
+    return messageResponse.toString();
   };
-  const getUserResult = await UserService.getUsersByPhoneNumber(
-    initiatingPhoneNumber
-  );
+  if (isHiddenNumber(initiatingPhoneNumber)) {
+    return reply(NOT_REGISTERED_TEXT);
+  }
+  const from = initiatingPhoneNumber as string;
+  try {
+    const request = textingRequestOf(messageBody, optOutType);
+    if (request) {
+      const users =
+        request === "HELP"
+          ? undefined
+          : await setTextConsent(from, request === "START");
+      log().info(
+        { event: "texting-request", request, users },
+        "received a request about texting"
+      );
+      return messageResponse.toString();
+    }
+    const outcome = await answerByText(from, messageBody);
+    log().info(
+      { event: "text-answered", outcome: outcome.outcome },
+      "answered a text to the puzzle master"
+    );
+    switch (outcome.outcome) {
+      case "unknown":
+        return reply(NOT_REGISTERED_TEXT);
+      case "right":
+        return reply(outcome.confirmation);
+      case "wrong":
+        return reply(WRONG_ANSWER_TEXT);
+      case "answered":
+        return reply(ALREADY_ANSWERED_TEXT);
+      case "none":
+        return reply(NOT_EXPECTED_TEXT);
+    }
+  } catch (err) {
+    log().error(
+      { event: "text-failed", err },
+      "couldn't answer a text to the puzzle master"
+    );
+    return reply(NOT_CHECKED_TEXT);
+  }
+}
+
+/** What became of a texted answer. */
+type TextedAnswer =
+  | { outcome: "unknown" | "wrong" | "answered" | "none" }
+  | { outcome: "right"; confirmation: string };
+
+/**
+ * Tries a texted answer on each challenge the sender's entries wait for,
+ * until one is right.
+ * @param from the sender's number
+ * @param answer the answer
+ * @returns what became of it: unknown for a number no user has; answered if
+ *  every challenge it was tried on had just been answered, by a teammate
+ * @throws if the database fails
+ */
+async function answerByText(
+  from: string,
+  answer: string
+): Promise<TextedAnswer> {
+  const getUserResult = await UserService.getUsersByPhoneNumber(from);
   if (getUserResult.status === "error") {
-    return reply("You are not a registered user of this service");
+    return { outcome: "unknown" };
   }
   const waiting: { quest: QuestService.Quest; userId: string }[] = [];
   for (const user of getUserResult.data) {
     // Gets the entries of the user and any teams the user is a member of.
     const assigneeIds = await user.getAssigneeIds();
     const getQuestsResult = await QuestService.findQuests({ assigneeIds });
-    if (getQuestsResult.status === "success") {
-      // Only the entries in progress and waiting for an answer are checked;
-      // other entries of the same quests are left alone.
-      waiting.push(
-        ...getQuestsResult.data
-          .filter(
-            (quest) =>
-              quest.status === QuestStatus.IN_PROGRESS && quest.textResponse
-          )
-          .map((quest) => ({ quest, userId: user.id ?? "" }))
-      );
+    if (getQuestsResult.status === "error") {
+      // None of their entries are in any quest.
+      continue;
     }
-  }
-  if (!waiting.length) {
-    return reply(
-      "The PuzzleMaster is not expecting to hear from you at this time."
+    // Only the entries in progress and waiting for an answer are checked;
+    // other entries of the same quests are left alone.
+    waiting.push(
+      ...getQuestsResult.data
+        .filter(
+          (quest) =>
+            quest.status === QuestStatus.IN_PROGRESS && quest.textResponse
+        )
+        .map((quest) => ({ quest, userId: user.id ?? "" }))
     );
   }
+  if (!waiting.length) {
+    return { outcome: "none" };
+  }
+  let wrong = false;
   for (const { quest, userId } of waiting) {
     const answered = await ChallengeService.answerChallenge(
       quest.name,
       quest.entryId,
-      messageBody,
+      answer,
       { userId, via: "sms" }
     );
-    if (answered.status === "success" && answered.data.outcome === "right") {
-      notifyEntryFollowers("challengeAnswered", quest);
-      return reply(answered.data.confirmation);
+    if (answered.status === "error") {
+      // The entry has gone since it was found: there's nothing to answer.
+      continue;
     }
+    if (answered.data.outcome === "right") {
+      notifyEntryFollowers("challengeAnswered", quest);
+      return { outcome: "right", confirmation: answered.data.confirmation };
+    }
+    wrong ||= answered.data.outcome === "wrong";
   }
-  return reply("Your response was incorrect.");
+  return { outcome: wrong ? "wrong" : "answered" };
 }
 
 /** Who plays an entry, and how each can be sent the puzzle master's messages. */
@@ -280,11 +422,15 @@ export async function recipientsOf(
 }
 
 /**
- * Texts a message to each of the given phone numbers through Twilio, waiting
- * between messages to stay within carrier limits.
+ * Texts a message to each of the given phone numbers through Twilio. Twilio
+ * queues the messages and sends them as fast as the carriers allow. Every
+ * number is tried, whatever becomes of the others. A number that has opted
+ * out (by texting STOP) is recorded as no longer accepting texts, and isn't a
+ * failure.
  * @param numbersToMessage the phone numbers to text
  * @param messageToSend the message
- * @returns a success result, or an error result with Twilio's message
+ * @returns a success result, or an error result saying how many texts
+ *  weren't sent, the reasons for which are logged
  */
 export async function sendOutgoingTextMessage(
   numbersToMessage: string[],
@@ -294,23 +440,43 @@ export async function sendOutgoingTextMessage(
     config.PQ_TWILIO_ACCOUNT_SID,
     config.PQ_TWILIO_AUTH_TOKEN
   );
+  let failed = 0;
   for (const phoneNumber of numbersToMessage) {
     try {
       await client.messages.create({
-        body: `From the PuzzleQuest Game ${messageToSend}\n\nReply 'STOP' to unsubscribe`,
+        body: signed(messageToSend),
         messagingServiceSid: config.PQ_TWILIO_MESSAGING_SERVICE_ID,
         to: phoneNumber,
       });
     } catch (err) {
-      return {
-        ...unexpectedErrorResult("sendOutgoingTextMessage", err),
-        reason: "messaging-failed",
-      };
+      // Twilio's message can name the number, so only its code is logged.
+      const code = (err as { code?: unknown }).code;
+      if (code === TWILIO_OPTED_OUT) {
+        await setTextConsent(phoneNumber, false);
+        log().info(
+          { event: "text-opted-out" },
+          "didn't text a number that has opted out, and recorded that it doesn't accept texts"
+        );
+        continue;
+      }
+      failed++;
+      log().error(
+        {
+          event: "text-not-sent",
+          code,
+          status: (err as { status?: unknown }).status,
+        },
+        "Twilio didn't send a text message"
+      );
     }
-    // Regulatory throttling means that only one message can be sent every
-    // four seconds for AT&T (on per second for other carriers), so we back
-    // off sending to multiple numbers.
-    await setTimeout(5000);
+  }
+  if (failed > 0) {
+    return {
+      status: "error",
+      statusCode: 502,
+      reason: "messaging-failed",
+      message: `${failed} of ${numbersToMessage.length} text messages couldn't be sent; the message is shown in the app`,
+    };
   }
   return { status: "success", statusCode: 200 };
 }

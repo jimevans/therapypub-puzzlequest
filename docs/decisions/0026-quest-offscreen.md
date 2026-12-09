@@ -23,9 +23,11 @@ stands for Quest. Everything a person sees says Quest Offscreen, and so do
 the code's own names: the npm packages are `@questoffscreen/*`, and the apps'
 ID is `com.questoffscreen.questoffscreen`.
 
-**The business keeps its name.** The legal pages, the SMS consent text and
-the texts' "From the PuzzleQuest Game" still name the business, The Puzzle
-Quest Game, which is how it's registered with the carriers for texting.
+**The business keeps its name.** The legal pages still name the business,
+The PuzzleQuest Game, which is how it's registered with the carriers for
+texting. The SMS consent text and the texts themselves name both, as "Quest
+Offscreen by The PuzzleQuest Game" (since server 1.9.2), so players know the
+game and the carriers' registration still matches.
 
 **Two domains, one server.** play.questoffscreen.com is the game's website
 (`PQ_BASE_URL`): emailed links, the legal pages and the apps' links to them

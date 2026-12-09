@@ -8,6 +8,30 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Players
+
+- Texting STOP (or UNSUBSCRIBE, CANCEL, END, QUIT) turns off a player's
+  texts, as unchecking the box on their profile does, and START turns them
+  back on. These words are no longer taken as answers to a challenge; YES
+  still is.
+- A texted answer that can't be checked, because of a problem on the
+  server, gets a reply asking the player to try again, instead of none.
+- A texted answer to a challenge a teammate has just answered is told so,
+  instead of that it's wrong.
+- Texts, and the consent to them on the profile, now come from "Quest
+  Offscreen by The PuzzleQuest Game".
+
+### Staff and administrators
+
+- Texting a quest's players no longer waits 5 seconds per player: Twilio
+  queues the texts and sends them as fast as the carriers allow.
+- One text that can't be sent no longer stops the rest; the console says how
+  many couldn't be sent. A player who has texted STOP isn't counted as a
+  failure, and their profile is changed to no longer accept texts.
+- The server logs each texted answer (right, wrong, already answered, or
+  none waiting), and each text that couldn't be sent, by Twilio's error
+  code. Players' numbers aren't logged.
+
 ## 1.9.1 — 2026-12-09
 
 ### Players
