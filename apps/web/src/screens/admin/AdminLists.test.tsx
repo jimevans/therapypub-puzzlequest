@@ -194,6 +194,61 @@ describe("the quests list", () => {
     ).toHaveAttribute("href", "/quest/trail/copy");
   });
 
+  it("lists templates apart, with how many copies each has, and players' copies only when asked", async () => {
+    const user = userEvent.setup();
+    const TEMPLATE = {
+      questName: "tutorial",
+      displayName: "Learn to Play",
+      template: true,
+      fromTemplate: null,
+      startCopies: true,
+      forNewPlayers: true,
+      stops: [],
+      entries: [],
+    };
+    const copy = (player: string) => ({
+      ...QUEST,
+      questName: `tutorial-${player}`,
+      displayName: "Learn to Play",
+      template: false,
+      fromTemplate: "tutorial",
+      entries: [
+        {
+          ...ENTRY,
+          entrant: { kind: "player", name: player, displayName: player },
+        },
+      ],
+    });
+    apiLists({ "/quests": [QUEST, TEMPLATE, copy("pat"), copy("sam")] });
+    show(<QuestsList />);
+
+    const templates = within(
+      await screen.findByRole("region", { name: "Templates" })
+    );
+    expect(
+      templates.getByRole("link", { name: "Learn to Play" })
+    ).toHaveAttribute("href", "/quest/tutorial");
+    expect(
+      templates.getByRole("row", { name: /Learn to Play/ })
+    ).toHaveTextContent("tutorial2");
+    // The quests above: the ordinary one, not the copies, at first.
+    const quests = () =>
+      within(screen.getAllByRole("table")[0]!)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.getAttribute("data-quest-name"));
+    expect(quests()).toEqual(["trail"]);
+
+    await user.click(
+      screen.getByLabelText("Show players' copies of templates (2)")
+    );
+
+    expect(quests()).toEqual(["trail", "tutorial-pat", "tutorial-sam"]);
+    expect(
+      screen.getAllByText("Copy of Learn to Play", { exact: false })
+    ).toHaveLength(2);
+  });
+
   it("names a race's entrants, or counts them if there are many", async () => {
     const entrant = (n: number) => ({
       ...ENTRY,

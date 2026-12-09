@@ -532,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/quests/{questName}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give players their own copies of a template
+         * @description Makes each named player their own copy of the template: an ordinary quest, named after the template and the player (template-username), with the template's display name, stops and their activation codes (so the template's QR cards serve every copy), settings, and the puzzle master's challenges, played by that player alone. A copy starts at once if the template's startCopies says so; otherwise it waits to be started. A player who already has a copy keeps it and gets no other. Not found for a quest that doesn't exist; wrong-state for one that isn't a template.
+         */
+        post: operations["giveTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/quests/{questName}": {
         parameters: {
             query?: never;
@@ -1478,6 +1498,8 @@ export interface components {
             startCopies?: boolean;
             /** @description For a template: whether every new player gets a copy when they sign up. Only for administrators, and only on templates. */
             forNewPlayers?: boolean;
+            /** @description For a player's copy of a template: the template's name; null for any other quest. Only for administrators. */
+            fromTemplate?: string | null;
             /** @description The quest's stops, in order, as the quest defines them: each one's code, card word, setting, solution and hints. Entries have each one's progress. Only for administrators. */
             stops?: components["schemas"]["QuestStop"][];
             /** @description The users and teams playing the quest, in order, each with its own progress and what it has earned. A player sees only their own entry. A template has none. */
@@ -1611,6 +1633,18 @@ export interface components {
             penaltyMs: number;
             /** @description The score: elapsed time plus penalties. Lower is better. */
             totalMs: number;
+        };
+        TemplateGiven: {
+            /** @description The copies made, in the order the players were named. */
+            given: components["schemas"]["TemplateCopy"][];
+            /** @description The players who already had a copy, which they keep. */
+            alreadyHad: components["schemas"]["TemplateCopy"][];
+        };
+        TemplateCopy: {
+            /** @description The player's user name. */
+            player: string;
+            /** @description The copy's name. */
+            questName: string;
         };
         QuestEventPage: {
             /** @description The page's items. */
@@ -4861,6 +4895,108 @@ export interface operations {
                 };
             };
             /** @description /problems/already-exists: Already exists. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/body-too-large: Request too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/invalid-quest: Quest not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/unexpected: An unexpected error occurred. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    giveTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The quest's name. */
+                questName: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The players to give copies to, by user name, in order. A name given twice counts once. */
+                    players: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Which players got copies, and which already had one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateGiven"];
+                };
+            };
+            /** @description /problems/invalid-request: The request isn't valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/sign-in-required: Sign in to do this. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/forbidden: Not allowed. /problems/cross-site-request: Request from another site. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/not-found: Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description /problems/wrong-state: Not possible now. /problems/already-exists: Already exists. */
             409: {
                 headers: {
                     [name: string]: unknown;

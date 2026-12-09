@@ -168,3 +168,25 @@
   color: var(--ink);
   font: inherit;
 }
+
+/* Whether a list shows what it leaves out at first, such as players'
+   copies of templates. */
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-size);
+  margin-bottom: var(--space-3);
+}
+
+/* A second list on a list's page, such as the templates below the quests. */
+.listSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.listSection h2 {
+  margin: 0;
+}

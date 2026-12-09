@@ -116,6 +116,14 @@ export default [
     "src/screens/questConsole/QuestConsole.tsx",
     "45 KB"
   ),
+  // Loaded by the console only for a template (2026-12-08). Counted, as every
+  // budget is, with the shared code it needs, most of which the console has
+  // already downloaded.
+  onTopOfFirstLoad(
+    "A template's page",
+    "src/screens/questConsole/TemplateConsole.tsx",
+    "48 KB"
+  ),
   // 54 KB from 53 (2026-12-05): its entrant picker became a file of its own,
   // shared with copying a quest, which costs about 210 bytes as a second file.
   onTopOfFirstLoad(

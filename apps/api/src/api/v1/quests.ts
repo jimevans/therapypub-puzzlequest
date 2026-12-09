@@ -8,6 +8,7 @@ import { sendTextBody, toOutgoing } from "../../schemas/messaging.schemas.js";
 import {
   copyQuestBody,
   createQuestBody,
+  giveTemplateBody,
   resetPuzzleBody,
   updateQuestBody,
 } from "../../schemas/quest.schemas.js";
@@ -40,6 +41,26 @@ import { type AnyRoute, defineRoute } from "./route.js";
 const questParams = z.object({
   questName: z.string().meta({ description: "The quest's name." }),
 });
+
+/** A player's copy of a template. */
+const templateCopySchema = z
+  .object({
+    player: z.string().meta({ description: "The player's user name." }),
+    questName: z.string().meta({ description: "The copy's name." }),
+  })
+  .meta({ id: "TemplateCopy" });
+
+/** What giving a template to players did. */
+const templateGivenSchema = z
+  .object({
+    given: z.array(templateCopySchema).meta({
+      description: "The copies made, in the order the players were named.",
+    }),
+    alreadyHad: z.array(templateCopySchema).meta({
+      description: "The players who already had a copy, which they keep.",
+    }),
+  })
+  .meta({ id: "TemplateGiven" });
 
 /** The path parameters naming a quest and one of its puzzles. */
 const questPuzzleParams = questParams.extend({
@@ -459,6 +480,41 @@ export const questRoutes = [
       }
       res.location(resourcePath("quests", req.body.name));
       await sendQuest(res, req.body.name, 201);
+    },
+  }),
+  defineRoute({
+    method: "post",
+    path: "/quests/{questName}/assignments",
+    operationId: "giveTemplate",
+    summary: "Give players their own copies of a template",
+    description:
+      "Makes each named player their own copy of the template: an ordinary quest, named after the template and the player (template-username), with the template's display name, stops and their activation codes (so the template's QR cards serve every copy), settings, and the puzzle master's challenges, played by that player alone. A copy starts at once if the template's startCopies says so; otherwise it waits to be started. A player who already has a copy keeps it and gets no other. Not found for a quest that doesn't exist; wrong-state for one that isn't a template.",
+    tags: ["Quests"],
+    access: "admin",
+    request: { params: questParams, body: giveTemplateBody },
+    responses: {
+      200: {
+        description: "Which players got copies, and which already had one.",
+        body: templateGivenSchema,
+      },
+    },
+    problems: [
+      Problems.notFound,
+      Problems.wrongState,
+      Problems.alreadyExists,
+      Problems.invalidQuest,
+    ],
+    async handle(req, res) {
+      const given = await QuestService.giveTemplate(
+        req.params.questName,
+        req.body.players,
+        { actor: req.user?.userName }
+      );
+      if (given.status === "error") {
+        sendServiceProblem(res, given);
+        return;
+      }
+      res.json(given.data);
     },
   }),
   defineRoute({

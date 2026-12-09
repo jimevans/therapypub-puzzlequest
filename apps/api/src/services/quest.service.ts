@@ -42,6 +42,7 @@ import { QuestEventModel } from "../models/questEvent.model.js";
 import {
   type AssigneeKind,
   type ChallengeChannel,
+  type QuestData,
   type QuestVisibility,
   QuestModel,
   QuestStatus,
@@ -53,7 +54,7 @@ import type { ServiceResult } from "../types.js";
 import { type Page, type PageQuery, findPage } from "../api/paging.js";
 import * as PuzzleService from "./puzzle.service.js";
 import type { User } from "./user.service.js";
-import { unexpectedErrorResult } from "../errors.js";
+import { isDuplicateKeyError, unexpectedErrorResult } from "../errors.js";
 
 /**
  * The result of a quest service operation; data is a Quest unless the
@@ -1176,6 +1177,8 @@ export interface DefinedQuest {
   startCopies: boolean;
   /** For a template: whether every new player gets a copy. */
   forNewPlayers: boolean;
+  /** For a player's copy of a template: the template's name. */
+  fromTemplate?: string;
   /** The stops, in order. */
   stops: QuestStop[];
 }
@@ -1217,6 +1220,7 @@ export async function getDefinedQuests(
     template: quest.template ?? false,
     startCopies: quest.startCopies ?? false,
     forNewPlayers: quest.forNewPlayers ?? false,
+    ...(quest.fromTemplate ? { fromTemplate: quest.fromTemplate } : {}),
     stops: quest.puzzles.map((stop) => {
       const puzzleDetail = puzzles.get(stop.puzzleId.toString());
       return {
@@ -1927,6 +1931,57 @@ export interface QuestCopyDefinition {
 }
 
 /**
+ * A new quest copied from another: its stops in order (keeping their codes,
+ * if asked), card words and settings, its visibility and texting setting,
+ * and the puzzle master's prepared challenges, with fresh entries for its
+ * entrants. Nothing of the original's play is copied, and a copy is never a
+ * template.
+ * @param original the quest copied
+ * @param copy the copy's names, entrants, whether it keeps the codes, and
+ *  the template it's a player's copy of, if it is
+ * @returns the copy, not yet saved
+ */
+function copyOf(
+  original: Pick<
+    QuestData,
+    "puzzles" | "visibility" | "textAppPlayers" | "challenges"
+  >,
+  copy: {
+    name: string;
+    displayName: string;
+    entrants: FoundEntrant[];
+    keepActivationCodes: boolean;
+    fromTemplate?: string;
+  }
+) {
+  const stops = original.puzzles.map(
+    ({ puzzleId, activationCode, cardWord, activatesItself }) => ({
+      ...createStop(puzzleId),
+      ...(copy.keepActivationCodes ? { activationCode } : {}),
+      ...(cardWord ? { cardWord } : {}),
+      ...(activatesItself ? { activatesItself } : {}),
+    })
+  );
+  return new QuestModel({
+    name: copy.name,
+    displayName: copy.displayName,
+    visibility: original.visibility ?? "public",
+    textAppPlayers: original.textAppPlayers ?? false,
+    ...(copy.fromTemplate ? { fromTemplate: copy.fromTemplate } : {}),
+    puzzles: stops,
+    entries: copy.entrants.map((entrant) => newEntry(entrant, stops)),
+    challenges: original.challenges.map(
+      ({ message, answer, confirmation, createdAt }) => ({
+        message,
+        answer,
+        confirmation,
+        createdAt,
+      })
+    ),
+  });
+}
+
+/**
  * Copies a quest for other users or teams to play: its stops in order, with
  * their card words, its visibility and texting setting, and the puzzle
  * master's prepared challenges. The copy's entries start out not started;
@@ -1958,29 +2013,11 @@ export async function copyQuest(
   if (taken) {
     return taken;
   }
-  const stops = original.puzzles.map(
-    ({ puzzleId, activationCode, cardWord, activatesItself }) => ({
-      ...createStop(puzzleId),
-      ...(copy.keepActivationCodes ? { activationCode } : {}),
-      ...(cardWord ? { cardWord } : {}),
-      ...(activatesItself ? { activatesItself } : {}),
-    })
-  );
-  const quest = new QuestModel({
+  const quest = copyOf(original, {
     name: copy.name,
     displayName: copy.displayName || original.displayName,
-    visibility: original.visibility ?? "public",
-    textAppPlayers: original.textAppPlayers ?? false,
-    puzzles: stops,
-    entries: entrants.map((entrant) => newEntry(entrant, stops)),
-    challenges: original.challenges.map(
-      ({ message, answer, confirmation, createdAt }) => ({
-        message,
-        answer,
-        confirmation,
-        createdAt,
-      })
-    ),
+    entrants,
+    keepActivationCodes: copy.keepActivationCodes,
   });
   try {
     await quest.save();
@@ -1988,6 +2025,128 @@ export async function copyQuest(
     return unexpectedErrorResult("copyQuest", err);
   }
   return { status: "success", statusCode: 200 };
+}
+
+/** A player's copy of a template. */
+export interface TemplateCopy {
+  /** The player's user name. */
+  player: string;
+  /** The copy's name. */
+  questName: string;
+}
+
+/** What giving a template to players did. */
+export interface TemplateGiven {
+  /** The copies made, in the order the players were named. */
+  given: TemplateCopy[];
+  /** The players who already had a copy, which they keep. */
+  alreadyHad: TemplateCopy[];
+}
+
+/**
+ * The name of a player's copy of a template: the template's name, then the
+ * player's. Both are unique and never change, so it's always the same name,
+ * and a second copy for the same player can't be made, even at the same
+ * time. User names can't contain "/", so neither can it.
+ * @param templateName the template's name
+ * @param userName the player's user name
+ * @returns the copy's name
+ */
+export function templateCopyName(templateName: string, userName: string) {
+  return `${templateName}-${userName}`;
+}
+
+/**
+ * Gives players their own copies of a template: each copy has the
+ * template's stops (and codes, so its QR cards serve every copy), display
+ * name and settings, for that player alone, and starts at once if the
+ * template says so. A player who already has a copy keeps it, and gets no
+ * other. Players are named by user name.
+ * @param templateName the template's name
+ * @param userNames the players, in order
+ * @param origin who gave it, for the event log of each copy that starts
+ * @returns which players got copies, and which already had one; or why none
+ *  could be given
+ */
+export async function giveTemplate(
+  templateName: string,
+  userNames: readonly string[],
+  origin: QuestActionOrigin = {}
+): Promise<QuestResult<TemplateGiven>> {
+  const template = await QuestModel.findOne({ name: templateName }).lean();
+  if (template === null) {
+    return {
+      status: "error",
+      statusCode: 404,
+      reason: "not-found",
+      message: `No quest with quest name ${templateName} found`,
+    };
+  }
+  if (!template.template) {
+    return {
+      status: "error",
+      statusCode: 400,
+      reason: "wrong-state",
+      message: `Quest ${templateName} isn't a template, so it can't be given to players`,
+    };
+  }
+  const players = await findEntrants(
+    [...new Set(userNames)].map((name) => ({ kind: "user" as const, name }))
+  );
+  if ("status" in players) {
+    return players;
+  }
+  const result: TemplateGiven = { given: [], alreadyHad: [] };
+  for (const player of players) {
+    const copy = {
+      player: player.name,
+      questName: templateCopyName(templateName, player.name),
+    };
+    const existing = await QuestModel.findOne(
+      { name: copy.questName },
+      { fromTemplate: 1, "entries.assignee": 1 }
+    ).lean();
+    if (existing) {
+      const isTheirs =
+        existing.fromTemplate === templateName &&
+        existing.entries.some((entry) => entry.assignee?.id.equals(player.id));
+      if (!isTheirs) {
+        return {
+          status: "error",
+          statusCode: 400,
+          reason: "already-exists",
+          message: `Quest ${copy.questName} already exists, and isn't ${player.name}'s copy of ${templateName}`,
+        };
+      }
+      result.alreadyHad.push(copy);
+      continue;
+    }
+    const quest = copyOf(template, {
+      name: copy.questName,
+      displayName: template.displayName,
+      entrants: [player],
+      keepActivationCodes: true,
+      fromTemplate: templateName,
+    });
+    try {
+      await quest.save();
+    } catch (err) {
+      // Given at the same moment by another request: they have it now.
+      if (isDuplicateKeyError(err, "name")) {
+        result.alreadyHad.push(copy);
+        continue;
+      }
+      return unexpectedErrorResult("giveTemplate", err);
+    }
+    if (template.startCopies) {
+      const started = await startQuest(copy.questName, origin);
+      if (started.status === "error") {
+        return started;
+      }
+    }
+    result.given.push(copy);
+  }
+  return { status: "success", statusCode: 200, data: result };
 }
 
 /**

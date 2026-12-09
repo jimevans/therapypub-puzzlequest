@@ -102,6 +102,7 @@ describe("a template", () => {
       visibility: "public",
       textPlayersWithApp: false,
       template: true,
+      fromTemplate: null,
       startCopies: true,
       forNewPlayers: true,
       stops: [
@@ -322,5 +323,154 @@ describe("an ordinary quest", () => {
     expect(quest).not.toHaveProperty("forNewPlayers");
     const stored = (await QuestModel.findOne({ name: "ordinary" }).lean())!;
     expect(stored.forNewPlayers).toBe(false);
+  });
+});
+
+describe("giving a template to players", () => {
+  function give(players: string[], template = "tutorial") {
+    return as("admin", "post", `/quests/${template}/assignments`).send({
+      players,
+    });
+  }
+
+  it("makes each player their own copy, started at once if the template says so", async () => {
+    await UserModel.create({
+      userName: "pat",
+      displayName: "Pat",
+      email: "pat@example.com",
+      password: "hash",
+      authorizationLevel: AuthorizationLevel.USER,
+    });
+
+    const response = await give(["player", "pat"]);
+
+    expect(response.status).toBe(200);
+    expect(bodyOf(response)).toEqual({
+      given: [
+        { player: "player", questName: "tutorial-player" },
+        { player: "pat", questName: "tutorial-pat" },
+      ],
+      alreadyHad: [],
+    });
+    const copy = bodyOf(await as("admin", "get", "/quests/tutorial-pat"));
+    expect(copy).toMatchObject({
+      displayName: "Learn to Play",
+      template: false,
+      fromTemplate: "tutorial",
+      stops: [
+        { puzzleName: "welcome", activationCode: "welcome-code" },
+        { puzzleName: "practice", activatesItself: true },
+      ],
+      entries: [
+        {
+          entrant: { kind: "player", name: "pat" },
+          status: "inProgress",
+          puzzles: [{ status: "awaitingActivation" }, { status: "notReached" }],
+        },
+      ],
+    });
+    // The player sees it, as any quest of theirs.
+    const players = bodyOf(
+      await as("player", "get", "/quests/tutorial-player")
+    );
+    expect(players.entries[0].status).toBe("inProgress");
+    expect(players).not.toHaveProperty("fromTemplate");
+  });
+
+  it("leaves copies waiting to be started when the template says so", async () => {
+    await as("admin", "patch", "/quests/tutorial")
+      .send({ startCopies: false })
+      .expect(200);
+
+    await give(["player"]).expect(200);
+
+    const copy = bodyOf(await as("admin", "get", "/quests/tutorial-player"));
+    expect(copy.entries[0].status).toBe("notStarted");
+  });
+
+  it("gives a player who already has a copy no other", async () => {
+    await give(["player"]).expect(200);
+    await QuestModel.updateOne(
+      { name: "tutorial-player" },
+      { displayName: "Kept" }
+    );
+
+    const again = await give(["player", "player"]);
+
+    expect(bodyOf(again)).toEqual({
+      given: [],
+      alreadyHad: [{ player: "player", questName: "tutorial-player" }],
+    });
+    expect(await QuestModel.countDocuments({ fromTemplate: "tutorial" })).toBe(
+      1
+    );
+    const kept = (await QuestModel.findOne({
+      name: "tutorial-player",
+    }).lean())!;
+    expect(kept.displayName).toBe("Kept");
+  });
+
+  it("gives each player one copy when asked twice at once", async () => {
+    const responses = await Promise.all([give(["player"]), give(["player"])]);
+
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(
+      responses.flatMap((response) => bodyOf(response).given)
+    ).toHaveLength(1);
+    expect(await QuestModel.countDocuments({ fromTemplate: "tutorial" })).toBe(
+      1
+    );
+  });
+
+  it("refuses a quest that isn't a template, or players who don't exist", async () => {
+    await as("admin", "post", "/quests")
+      .send({
+        questName: "ordinary",
+        displayName: "Ordinary",
+        entrants: [{ kind: "player", name: "player" }],
+      })
+      .expect(201);
+
+    const ordinary = await give(["player"], "ordinary");
+    expect(ordinary.status).toBe(409);
+    expect(bodyOf(ordinary).detail).toBe(
+      "Quest ordinary isn't a template, so it can't be given to players"
+    );
+    expect((await give(["player"], "nothing")).status).toBe(404);
+    const nobody = await give(["player", "nobody"]);
+    expect(nobody.status).toBe(422);
+    expect(await QuestModel.countDocuments({ fromTemplate: "tutorial" })).toBe(
+      0
+    );
+    expect((await give([])).status).toBe(400);
+  });
+
+  it("refuses when a quest that isn't the player's copy has its copy's name", async () => {
+    await as("admin", "post", "/quests")
+      .send({
+        questName: "tutorial-player",
+        displayName: "Someone else's",
+        entrants: [{ kind: "player", name: "helper" }],
+      })
+      .expect(201);
+
+    const response = await give(["player"]);
+
+    expect(response.status).toBe(409);
+    expect(bodyOf(response)).toMatchObject({
+      type: "/problems/already-exists",
+      detail:
+        "Quest tutorial-player already exists, and isn't player's copy of tutorial",
+    });
+  });
+
+  it("isn't for players", async () => {
+    const response = await as(
+      "player",
+      "post",
+      "/quests/tutorial/assignments"
+    ).send({ players: ["player"] });
+
+    expect(response.status).toBe(403);
   });
 });

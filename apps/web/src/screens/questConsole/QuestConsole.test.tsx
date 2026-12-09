@@ -222,6 +222,15 @@ function apiQuest(
     if (path === "/server") {
       return ok(SERVER_INFO);
     }
+    if (path === "/users") {
+      return ok({
+        items: [
+          aUser({ userName: "pat", displayName: "Pat" }),
+          aUser({ userName: "sam", displayName: "Sam" }),
+        ],
+        next: null,
+      });
+    }
     if (path === "/quests/{questName}/events") {
       // What an event doesn't say is null, as the API gives it.
       return ok({
@@ -887,6 +896,54 @@ describe("a template's page", () => {
     expect(screen.queryByRole("link", { name: "Follow along" })).toBeNull();
     // Not even a live ticket, which is asked for with a POST.
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it("gives chosen players their own copies, saying who already had one", async () => {
+    const user = userEvent.setup();
+    apiQuest(TEMPLATE);
+    const post = vi.spyOn(api, "POST").mockResolvedValue(
+      ok({
+        given: [{ player: "pat", questName: "tutorial-pat" }],
+        alreadyHad: [{ player: "sam", questName: "tutorial-sam" }],
+      }) as never
+    );
+    show("/quest/tutorial");
+
+    const give = await screen.findByRole("button", {
+      name: "Give 0 players copies",
+    });
+    expect(give).toBeDisabled();
+    for (const name of ["pat", "sam"]) {
+      await user.selectOptions(
+        await screen.findByLabelText("Add a player"),
+        name
+      );
+      await user.click(screen.getByRole("button", { name: "Add" }));
+    }
+    expect(
+      within(
+        screen.getByRole("region", { name: "Give to players" })
+      ).getAllByRole("listitem")
+    ).toHaveLength(2);
+    await user.click(
+      screen.getByRole("button", { name: "Give 2 players copies" })
+    );
+
+    expect(
+      await screen.findByText(
+        "Copies for Pat (pat). Already had one: Sam (sam)."
+      )
+    ).toBeVisible();
+    expect(post).toHaveBeenCalledWith("/quests/{questName}/assignments", {
+      params: { path: { questName: "tutorial" } },
+      body: { players: ["pat", "sam"] },
+    });
+    // Chosen again from the start.
+    expect(
+      within(
+        screen.getByRole("region", { name: "Give to players" })
+      ).queryByRole("listitem")
+    ).not.toBeInTheDocument();
   });
 });
 
