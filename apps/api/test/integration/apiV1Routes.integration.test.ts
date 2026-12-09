@@ -2,7 +2,8 @@
 // resources need: path parameters, paged lists, and access rules.
 import express, { type Express } from "express";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { z } from "zod";
@@ -56,7 +57,7 @@ let app: Express;
 let sessions: Record<string, string> = {};
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   const router = express.Router();
   registerRoutes(router, routes);

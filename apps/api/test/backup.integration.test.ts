@@ -11,7 +11,8 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "./database.js";
 import mongoose from "mongoose";
 import {
   afterAll,
@@ -47,7 +48,7 @@ const PLAYER_ID = new ObjectId();
 const STARTED = new Date("2026-11-07T10:00:00.123Z");
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri("puzzlequest"));
   target = mongoose.createConnection(mongoServer.getUri("restored"));
   await target.asPromise();

@@ -13,7 +13,8 @@ import {
   vi,
 } from "vitest";
 import { recordLogs } from "../logs.js";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { startSessions } from "../sessions.js";
@@ -60,7 +61,7 @@ let app: Express;
 let sessions: Record<string, string> = {};
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   // The tests of unique names and join codes need the indexes built.
   await Promise.all([UserModel.init(), TeamModel.init()]);

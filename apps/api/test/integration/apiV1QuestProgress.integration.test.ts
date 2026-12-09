@@ -1,7 +1,8 @@
 // The times the API reports, which the player's and spectators' screens show
 // as they are: elapsed time, hint penalties, and their total.
 import type { Express } from "express";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -21,7 +22,7 @@ let app: Express;
 let sessions: Record<string, string> = {};
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   app = createApp();
   await UserModel.create({

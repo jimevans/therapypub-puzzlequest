@@ -11,7 +11,8 @@ import {
   it,
   vi,
 } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import type { PushSender } from "../../src/push/types.js";
@@ -40,7 +41,7 @@ let ios: ReturnType<typeof fakeSender>;
 let android: ReturnType<typeof fakeSender>;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   await SessionModel.init();
   app = createApp();

@@ -1,6 +1,7 @@
 // Checks that MongoDB builds the indexes the common lookups rely on.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose, { type Model } from "mongoose";
 
 const { PuzzleModel } = await import("../../src/models/puzzle.model.js");
@@ -12,7 +13,7 @@ const { TeamModel, UserModel } = await import("../../src/models/user.model.js");
 let mongoServer: MongoMemoryServer | undefined;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
 }, 120000);
 

@@ -13,7 +13,8 @@ import {
   expect,
   it,
 } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { entryIdOf } from "../references.js";
@@ -45,7 +46,7 @@ const puzzlePath = async () => `${PUZZLE}?entryId=${await entryIdOf("secret")}`;
 const TICKET = "/api/v1/quests/secret/live-tickets";
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   app = createApp();
   server = http.createServer();
