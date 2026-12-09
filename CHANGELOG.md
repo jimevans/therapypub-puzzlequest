@@ -8,6 +8,22 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Players
+
+- Calling the puzzle master starts a player's waiting quests before telling
+  them so: they've started by the time the call ends. If none could start,
+  the caller is asked to try again or contact an administrator, instead of
+  being told it started (or hearing Twilio's own error message).
+- A caller who hides their number hears that they have, as Twilio now sends
+  "anonymous" (or a placeholder number) for them, rather than having the
+  call rejected.
+
+### Administrators
+
+- The server logs each call to the puzzle master (how many quests it started
+  and how many couldn't), and each quest a call couldn't start, with why.
+  Callers' numbers aren't logged.
+
 ## 1.9.0 — 2026-12-09
 
 ### Players
