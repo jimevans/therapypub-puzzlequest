@@ -86,7 +86,7 @@ export const userRoutes = [
     operationId: "createUser",
     summary: "Sign up, or create a user",
     description:
-      "Anyone may sign up, as a player. An administrator creating a user may also choose its role. A verification email is sent to the address.",
+      "Anyone may sign up, as a player. An administrator creating a user may also choose its role. A verification email is sent to the address. A new player gets a copy of every template for new players.",
     tags: ["Users"],
     access: "public",
     request: { body: createUserBody },
@@ -123,15 +123,17 @@ export const userRoutes = [
         sendServiceProblem(res, created);
         return;
       }
-      const user = await getUserResource(definition.userName);
+      // Kept in lower case, as createUser saves it.
+      const userName = definition.userName.toLowerCase();
+      if ((role ?? "player") === "player") {
+        await QuestService.giveNewPlayerTemplates(userName);
+      }
+      const user = await getUserResource(userName);
       if (user.status === "error") {
         sendServiceProblem(res, user);
         return;
       }
-      res
-        .status(201)
-        .location(resourcePath("users", definition.userName))
-        .json(user.data);
+      res.status(201).location(resourcePath("users", userName)).json(user.data);
     },
   }),
   defineRoute({
