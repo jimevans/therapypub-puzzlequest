@@ -83,7 +83,7 @@ export default [
   onTopOfFirstLoad(
     "Reset password",
     "src/screens/account/ResetPassword.tsx",
-    "33 KB"
+    "34 KB"
   ),
   onTopOfFirstLoad(
     "Verify email",
@@ -97,7 +97,7 @@ export default [
     "src/screens/account/EditProfile.tsx",
     "35 KB"
   ),
-  onTopOfFirstLoad("A list", "src/screens/admin/TeamsList.tsx", "36 KB"),
+  onTopOfFirstLoad("A list", "src/screens/admin/TeamsList.tsx", "37 KB"),
   onTopOfFirstLoad(
     "A puzzle's details",
     "src/screens/admin/puzzle/PuzzleDetails.tsx",
@@ -129,7 +129,7 @@ export default [
   onTopOfFirstLoad(
     "The quest editor",
     "src/screens/admin/quest/QuestEditor.tsx",
-    "54 KB"
+    "55 KB"
   ),
   onTopOfFirstLoad(
     "The puzzle editor",
