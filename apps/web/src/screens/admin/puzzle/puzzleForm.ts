@@ -101,7 +101,8 @@ export function keptMediaPath(
 }
 
 /**
- * Uploads a media puzzle's file, which the server names after the puzzle.
+ * Uploads a media puzzle's file, which the server names after the puzzle,
+ * with a random part.
  * @param puzzleName the puzzle it's for
  * @param file the file
  * @returns the file's path on the site
@@ -131,8 +132,8 @@ export class UploadFailedError extends Error {
 
 /**
  * Saves a puzzle. A new media puzzle is created before its file is uploaded,
- * because the server names the file after the puzzle: uploading first would
- * replace another puzzle's file if the name were already taken.
+ * so that a name already taken is refused before any file is kept. The
+ * server removes the puzzle's old file once the puzzle shows the new one.
  * @param values what the editor holds
  * @param existing the puzzle as stored, when editing one
  * @throws {UploadFailedError} if the puzzle was saved without its new file

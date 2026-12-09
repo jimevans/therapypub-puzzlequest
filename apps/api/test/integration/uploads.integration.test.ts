@@ -19,10 +19,13 @@ import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import QRCode from "qrcode";
 import request from "supertest";
+import { recordLogs } from "../logs.js";
 import { startSessions } from "../sessions.js";
 
 const { createApp } = await import("../../src/createApp.js");
-const { PuzzleModel } = await import("../../src/models/puzzle.model.js");
+const { PuzzleModel, PuzzleType } =
+  await import("../../src/models/puzzle.model.js");
+const { mediaStore } = await import("../../src/media/index.js");
 const { QuestModel, QuestPuzzleStatus } =
   await import("../../src/models/quest.model.js");
 const { AuthorizationLevel, UserModel } =
@@ -38,7 +41,30 @@ const puzzleDataDirectory = path.join(
   import.meta.dirname,
   "../../../../storage/puzzleData"
 );
-const uploadedFile = path.join(puzzleDataDirectory, "upload-test.png");
+/** What this file's uploads are named: upload-test and a random part. */
+const UPLOADED = /^upload-test-[0-9a-f]{12}\.png$/;
+
+/**
+ * Lists the files this file's tests have uploaded.
+ * @returns their names
+ */
+async function uploadedFiles(): Promise<string[]> {
+  return (await readdir(puzzleDataDirectory)).filter((name) =>
+    name.startsWith("upload-test")
+  );
+}
+
+/**
+ * Reads an uploaded file, by the path the upload answered with.
+ * @param mediaPath the path, such as /puzzleData/upload-test-….png
+ * @returns its contents
+ */
+async function readUploaded(mediaPath: string): Promise<string> {
+  return await readFile(
+    path.join(puzzleDataDirectory, path.basename(mediaPath)),
+    "utf8"
+  );
+}
 
 let mongoServer: MongoMemoryServer | undefined;
 let app: Express;
@@ -77,7 +103,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await rm(uploadedFile, { force: true });
+  for (const name of await uploadedFiles()) {
+    await rm(path.join(puzzleDataDirectory, name), { force: true });
+  }
 });
 
 /** The session token of the user the next requests come from. */
@@ -306,6 +334,34 @@ describe("POST /api/v1/quests/{questName}/puzzles/{puzzleName}/activation", () =
     expect(response.status).toBe(401);
   });
 
+  it("refuses, as too large, a frame of more pixels than 1280 by 720, without reading it", async () => {
+    const response = await sendImage({
+      data: Buffer.alloc(4),
+      width: 1281,
+      height: 720,
+    });
+
+    expect(response.status).toBe(413);
+    expect(JSON.parse(response.text).detail).toBe(
+      "The frame has more than 921600 pixels (1280 by 720)"
+    );
+  });
+
+  it("reads a frame of 1280 by 720 pixels, either way up", async () => {
+    for (const [width, height] of [
+      [1280, 720],
+      [720, 1280],
+    ]) {
+      const response = await sendImage({
+        data: Buffer.alloc(width * height * 4, 255),
+        width,
+        height,
+      });
+      // A blank frame has no code, so it's read and found unreadable.
+      expect(response.status).toBe(422);
+    }
+  });
+
   it("rejects an image larger than the limit", async () => {
     const response = await sendImage({
       data: Buffer.alloc(MAXIMUM_ACTIVATION_IMAGE_BYTES + 1),
@@ -347,17 +403,30 @@ describe("POST /api/v1/puzzle-media", () => {
     expect(await readdir(puzzleDataDirectory)).toEqual(filesBefore);
   }
 
-  it("saves the file under puzzleData, named for the puzzle", async () => {
+  it("saves the file under puzzleData, named for the puzzle with a random part", async () => {
     await signInAs("admin");
 
     const response = await upload();
 
     expect(response.status).toBe(201);
-    expect(response.headers.location).toBe("/puzzleData/upload-test.png");
-    expect(JSON.parse(response.text)).toEqual({
-      path: "/puzzleData/upload-test.png",
-    });
-    expect(await readFile(uploadedFile, "utf8")).toBe("fake image bytes");
+    const { path: mediaPath } = JSON.parse(response.text);
+    expect(response.headers.location).toBe(mediaPath);
+    expect(path.dirname(mediaPath)).toBe("/puzzleData");
+    expect(path.basename(mediaPath)).toMatch(UPLOADED);
+    expect(await readUploaded(mediaPath)).toBe("fake image bytes");
+  });
+
+  it("names each upload differently, so none can be guessed or replaced", async () => {
+    await signInAs("admin");
+
+    const first = JSON.parse((await upload()).text).path;
+    const second = JSON.parse(
+      (await upload({ contents: Buffer.from("other bytes") })).text
+    ).path;
+
+    expect(second).not.toBe(first);
+    expect(await readUploaded(first)).toBe("fake image bytes");
+    expect(await readUploaded(second)).toBe("other bytes");
   });
 
   it("serves the saved file at the path it answers with", async () => {
@@ -375,8 +444,11 @@ describe("POST /api/v1/puzzle-media", () => {
 
     const response = await upload({ fileExtension: "PNG" });
 
-    expect(JSON.parse(response.text).path).toBe("/puzzleData/upload-test.png");
-    expect(existsSync(uploadedFile)).toBe(true);
+    const mediaPath = JSON.parse(response.text).path;
+    expect(mediaPath).toMatch(/\.png$/);
+    expect(
+      existsSync(path.join(puzzleDataDirectory, path.basename(mediaPath)))
+    ).toBe(true);
   });
 
   it("rejects an anonymous upload without writing anything", async () => {
@@ -484,20 +556,115 @@ describe("POST /api/v1/puzzle-media", () => {
       type: "/problems/upload-too-large",
       detail: "The uploaded file is too large",
     });
-    expect(existsSync(uploadedFile)).toBe(false);
+    expect(await uploadedFiles()).toEqual([]);
     // Sending 100 MB can take longer than the default 5 seconds on a busy
     // machine, such as a CI runner measuring coverage.
   }, 30000);
 
   it("keeps the puzzle's file when a replacement is too large", async () => {
     await signInAs("admin");
-    expect((await upload()).status).toBe(201);
+    const first = await upload();
+    expect(first.status).toBe(201);
 
     const response = await upload({
       contents: Buffer.alloc(MAXIMUM_PUZZLE_MEDIA_BYTES + 1),
     });
 
     expect(response.status).toBe(413);
-    expect(await readFile(uploadedFile, "utf8")).toBe("fake image bytes");
+    expect(await uploadedFiles()).toEqual([
+      path.basename(JSON.parse(first.text).path),
+    ]);
+    expect(await readUploaded(JSON.parse(first.text).path)).toBe(
+      "fake image bytes"
+    );
   }, 30000);
+});
+
+describe("a puzzle's media file", () => {
+  /**
+   * Uploads a file for the media puzzle "pictured", as the editor does.
+   * @param contents the file's contents
+   * @returns its path
+   */
+  async function uploadFile(contents: string): Promise<string> {
+    const response = await request(app)
+      .post("/api/v1/puzzle-media")
+      .set("Authorization", `Bearer ${signedInToken}`)
+      .field("puzzleName", "upload-test")
+      .field("fileExtension", "png")
+      .attach("binary", Buffer.from(contents), "picture.png");
+    expect(response.status).toBe(201);
+    return JSON.parse(response.text).path;
+  }
+
+  function showFile(puzzleName: string, mediaPath: string) {
+    return request(app)
+      .patch(`/api/v1/puzzles/${puzzleName}`)
+      .set("Authorization", `Bearer ${signedInToken}`)
+      .send({ text: mediaPath });
+  }
+
+  async function makePuzzle(name: string, text: string) {
+    await PuzzleModel.create({
+      name,
+      displayName: name,
+      type: PuzzleType.IMAGE,
+      text,
+      solutionKeyword: "red",
+      solutionDisplayText: "Red",
+    });
+  }
+
+  beforeEach(async () => {
+    await signInAs("admin");
+  });
+
+  it("is removed once its puzzle shows a new one", async () => {
+    const old = await uploadFile("old picture");
+    await makePuzzle("pictured", old);
+    const replacement = await uploadFile("new picture");
+
+    expect((await showFile("pictured", replacement)).status).toBe(200);
+
+    expect(await uploadedFiles()).toEqual([path.basename(replacement)]);
+  });
+
+  it("is kept while another puzzle shows it", async () => {
+    const shared = await uploadFile("shared picture");
+    await makePuzzle("pictured", shared);
+    await makePuzzle("also-pictured", shared);
+    const replacement = await uploadFile("new picture");
+
+    await showFile("pictured", replacement);
+
+    expect(await readUploaded(shared)).toBe("shared picture");
+  });
+
+  it("is removed with its puzzle", async () => {
+    await makePuzzle("pictured", await uploadFile("a picture"));
+
+    const response = await request(app)
+      .delete("/api/v1/puzzles/pictured")
+      .set("Authorization", `Bearer ${signedInToken}`);
+
+    expect(response.status).toBe(204);
+    expect(await uploadedFiles()).toEqual([]);
+  });
+
+  it("leaves the puzzle changed, logging why, if it can't be removed", async () => {
+    const logs = recordLogs();
+    const old = await uploadFile("old picture");
+    await makePuzzle("pictured", old);
+    const replacement = await uploadFile("new picture");
+    vi.spyOn(mediaStore, "remove").mockRejectedValueOnce(new Error("busy"));
+
+    expect((await showFile("pictured", replacement)).status).toBe(200);
+
+    expect((await PuzzleModel.findOne({ name: "pictured" }).lean())!.text).toBe(
+      replacement
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({ level: "error", event: "media-not-removed" })
+    );
+  });
 });

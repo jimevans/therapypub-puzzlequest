@@ -20,6 +20,8 @@ describe("authoring", () => {
   const suffix = unique("").slice(1);
   const textPuzzle = `text-${suffix}`;
   const imagePuzzle = `image-${suffix}`;
+  // The image puzzle's file, as uploaded.
+  let imagePath = "";
   const questName = `quest-${suffix}`;
   const copyName = `copy-${suffix}`;
   const teamName = unique("listed-team");
@@ -99,13 +101,18 @@ describe("authoring", () => {
     await $("#solution-display-text").setValue("Blue");
     await $("#save-puzzle").click();
     await expect($("#edit-puzzle")).toExist();
+    // Named after the puzzle, with a random part no one can guess.
+    const uploaded = new RegExp(
+      `^/puzzleData/${imagePuzzle}-[0-9a-f]{12}\\.png$`
+    );
     await expect($("#puzzle-content img")).toHaveAttribute(
       "src",
-      `/puzzleData/${imagePuzzle}.png`
+      expect.stringMatching(uploaded)
     );
 
     const puzzle = await api("GET", `/puzzles/${imagePuzzle}`, admin);
-    expect(puzzle.text).toBe(`/puzzleData/${imagePuzzle}.png`);
+    expect(puzzle.text).toMatch(uploaded);
+    imagePath = puzzle.text;
   });
 
   it("keeps an image puzzle's file when it's edited without a new one", async () => {
@@ -115,7 +122,7 @@ describe("authoring", () => {
     await expect($("h1=A Renamed Puzzle")).toExist();
 
     const puzzle = await api("GET", `/puzzles/${imagePuzzle}`, admin);
-    expect(puzzle.text).toBe(`/puzzleData/${imagePuzzle}.png`);
+    expect(puzzle.text).toBe(imagePath);
   });
 
   it("asks in the page before leaving unsaved changes", async () => {

@@ -6,7 +6,10 @@ import {
   activationRateLimiter,
   solutionRateLimiter,
 } from "../../middleware/rateLimiter.js";
-import { readQRCode } from "../../middleware/qrCodeReader.js";
+import {
+  MAXIMUM_SCAN_PIXELS,
+  readQRCode,
+} from "../../middleware/qrCodeReader.js";
 import { QuestPuzzleStatus } from "../../models/quest.model.js";
 import {
   MAXIMUM_ACTIVATION_IMAGE_BYTES,
@@ -58,7 +61,7 @@ const scannedActivation = z.object({
     .positive()
     .meta({ description: "The frame's height, in pixels." }),
   image: z.file().meta({
-    description: `The frame's raw RGBA pixels, four bytes each, at most ${MAXIMUM_ACTIVATION_IMAGE_BYTES / 1024 / 1024} MB.`,
+    description: `The frame's raw RGBA pixels, four bytes each: at most ${MAXIMUM_SCAN_PIXELS} pixels (1280 by 720, either way up), ${MAXIMUM_ACTIVATION_IMAGE_BYTES} bytes. A bigger frame is refused as too large; a frame of that size is plenty to read a QR code from.`,
   }),
   connectionId: connectionIdField,
 });
@@ -152,9 +155,21 @@ export const playingRoutes = [
       const body = req.body as ActivatePuzzleBody & ScannedActivationFields;
       let activationCode = body.activationCode;
       if (req.file) {
+        if (
+          body.width &&
+          body.height &&
+          body.width * body.height > MAXIMUM_SCAN_PIXELS
+        ) {
+          sendProblem(
+            res,
+            Problems.uploadTooLarge,
+            `The frame has more than ${MAXIMUM_SCAN_PIXELS} pixels (1280 by 720)`
+          );
+          return;
+        }
         activationCode =
           body.width && body.height
-            ? readQRCode(req.file.buffer, body.width, body.height)
+            ? await readQRCode(req.file.buffer, body.width, body.height)
             : undefined;
         if (!activationCode) {
           sendProblem(
