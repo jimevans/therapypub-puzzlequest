@@ -109,6 +109,100 @@ export function withOneEntry<
   };
 }
 
+/** A stop as fixtures write it: its definition beside an entry's progress. */
+interface FixtureStop {
+  puzzleName: string;
+  displayName?: string;
+  activationCode?: string;
+  cardWord?: string | null;
+  activatesItself?: boolean;
+  solutionText?: string;
+  hints?: unknown[];
+  hintCount?: number;
+}
+
+/**
+ * A quest as the administrator's view has it (decision 0031): each stop's
+ * definition once, in the quest's stops, and each entry's progress alone.
+ * Fixtures write stops' codes, card words and settings beside the first
+ * entry's progress, for brevity; this moves them. A quest that already has
+ * its stops is left as it is.
+ * @param quest the quest, with its entries
+ * @returns the quest as the API gives it
+ */
+export function asAdminQuest<
+  Quest extends { entries: { puzzles: FixtureStop[] }[] },
+>(quest: Quest) {
+  if ("stops" in quest) {
+    return quest;
+  }
+  const first = quest.entries[0]?.puzzles ?? [];
+  return {
+    template: false,
+    ...quest,
+    stops: first.map((stop) => ({
+      puzzleName: stop.puzzleName,
+      displayName: stop.displayName ?? stop.puzzleName,
+      activationCode: stop.activationCode ?? `${stop.puzzleName}-code`,
+      cardWord: stop.cardWord ?? null,
+      activatesItself: stop.activatesItself ?? false,
+      solutionText: stop.solutionText ?? "",
+      hints: stop.hints ?? [],
+    })),
+    entries: quest.entries.map((entry) => ({
+      ...entry,
+      puzzles: entry.puzzles.map(
+        ({
+          activationCode: _code,
+          cardWord: _word,
+          activatesItself: _itself,
+          ...progress
+        }) => progress
+      ),
+    })),
+  };
+}
+
+/**
+ * A quest as the staff view has it (decision 0031): each stop's definition
+ * once, in the quest's stops, and each entry's progress alone. Fixtures
+ * write stops' names, codes and hint counts beside the first entry's
+ * progress; this moves them. A quest that already has its stops is left as
+ * it is.
+ * @param quest the quest, with its entries
+ * @returns the quest as the API gives it
+ */
+export function asStaffQuest<
+  Quest extends { entries: { puzzles: FixtureStop[] }[] },
+>(quest: Quest) {
+  if ("stops" in quest) {
+    return quest;
+  }
+  const first = quest.entries[0]?.puzzles ?? [];
+  return {
+    ...quest,
+    stops: first.map((stop) => ({
+      puzzleName: stop.puzzleName,
+      displayName: stop.displayName ?? stop.puzzleName,
+      activationCode: stop.activationCode ?? `${stop.puzzleName}-code`,
+      activatesItself: stop.activatesItself ?? false,
+      hintCount: stop.hintCount ?? 0,
+    })),
+    entries: quest.entries.map((entry) => ({
+      ...entry,
+      puzzles: entry.puzzles.map(
+        ({
+          displayName: _name,
+          activationCode: _code,
+          activatesItself: _itself,
+          hintCount: _count,
+          ...progress
+        }) => progress
+      ),
+    })),
+  };
+}
+
 /** The running server's release, as GET /server tells administrators. */
 export const SERVER_INFO = {
   version: "1.6.0",

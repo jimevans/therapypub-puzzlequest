@@ -545,8 +545,18 @@ export interface QuestDefinition {
    */
   textAppPlayers?: boolean;
   /**
-   * The users and teams playing the quest, by name, in order; at least one.
-   * On an update, those already playing keep their progress, those new to it
+   * True for a template: no one plays it, and players get copies of it. A
+   * template has no entrants; any other quest has at least one. Left out of
+   * an update, it stays as it is; new quests aren't templates.
+   */
+  template?: boolean;
+  /** For a template: whether a player's copy starts as soon as it's made. */
+  startCopies?: boolean;
+  /** For a template: whether every new player gets a copy. */
+  forNewPlayers?: boolean;
+  /**
+   * The users and teams playing the quest, by name, in order; at least one,
+   * unless it's a template, which has none. On an update, those already playing keep their progress, those new to it
    * start out not started, and those left out are removed, which is allowed
    * only before they start.
    */
@@ -958,9 +968,10 @@ async function entrantLabelsOf(
 }
 
 /**
- * Finds the users and teams to play a quest, by name, and checks them: there
- * must be at least one, each must exist and appear once, and no player may
- * be in two of them, as a user and in a team, or in two teams.
+ * Finds the users and teams to play a quest, by name, and checks them: each
+ * must exist and appear once, and no player may be in two of them, as a user
+ * and in a team, or in two teams. Whether there must be any depends on
+ * whether the quest is a template (see entrantsError).
  * @param entrants the kinds and names of the users and teams
  * @returns the entrants as stored, in the same order, or an error result
  */
@@ -974,11 +985,6 @@ async function findEntrants(
     field: "entrants",
     message,
   });
-  if (!entrants.length) {
-    return invalid(
-      "Quest definition must contain at least one user or team to play it"
-    );
-  }
   const labels = entrants.map(entrantLabel);
   const repeated = labels.filter(
     (label, index) => labels.indexOf(label) !== index
@@ -1063,25 +1069,174 @@ export function groupEntriesByQuest(rows: readonly Quest[]): Quest[][] {
   return groups;
 }
 
+/** A quest as it's defined, with its entries (none, for a template). */
+export interface QuestWithEntries {
+  definition: DefinedQuest;
+  /** The quest as seen through each of its entries, in order. */
+  entries: Quest[];
+}
+
 /**
- * Gets a page of the quests, in the order they were created, each as its
- * entries, with their puzzles' details.
+ * Gets a page of the quests, in the order they were created, each with its
+ * definition and its entries, with their puzzles' details.
  * @param query the page wanted
- * @returns the page of quests, each a list of its entries
+ * @param templates whether to include templates, which have no entries
+ * @returns the page of quests
  */
-export async function listQuestsPage(query: PageQuery): Promise<Page<Quest[]>> {
+export async function listQuestsPage(
+  query: PageQuery,
+  { templates }: { templates: boolean }
+): Promise<Page<QuestWithEntries>> {
   const page = await findPage(
-    (conditions) => QuestModel.find(conditions, { _id: 1 }).lean(),
+    (conditions) =>
+      QuestModel.find(
+        templates ? conditions : { ...conditions, template: { $ne: true } },
+        { _id: 1 }
+      ).lean(),
     query
   );
   if (!page.items.length) {
     return { items: [], next: null };
   }
-  const found = await findQuests(
-    { questIds: page.items.map((quest) => quest._id) },
-    true
+  const ids = page.items.map((quest) => quest._id);
+  const [definitions, found] = await Promise.all([
+    getDefinedQuests({ ids }),
+    findQuests({ questIds: ids }, true),
+  ]);
+  const entries = new Map(
+    groupEntriesByQuest(found.data ?? []).map((group) => [group[0].name, group])
   );
-  return { items: groupEntriesByQuest(found.data ?? []), next: page.next };
+  return {
+    items: definitions.map((definition) => ({
+      definition,
+      entries: entries.get(definition.name) ?? [],
+    })),
+    next: page.next,
+  };
+}
+
+/**
+ * Gets a quest as it's defined, with its entries: none for a template.
+ * @param questName the quest's name
+ * @returns the quest, or not-found
+ */
+export async function getQuestWithEntries(
+  questName: string
+): Promise<QuestResult<QuestWithEntries>> {
+  const [definition] = await getDefinedQuests({ name: questName });
+  if (!definition) {
+    return {
+      status: "error",
+      statusCode: 404,
+      reason: "not-found",
+      message: `No quest with quest name ${questName} found`,
+    };
+  }
+  if (definition.template) {
+    return {
+      status: "success",
+      statusCode: 200,
+      data: { definition, entries: [] },
+    };
+  }
+  const found = await getQuestEntries(questName);
+  if (found.status === "error") {
+    return found;
+  }
+  return {
+    status: "success",
+    statusCode: 200,
+    data: { definition, entries: found.data },
+  };
+}
+
+/** One of a quest's stops, as the quest defines it, apart from any entry. */
+export interface QuestStop {
+  puzzleName: string;
+  /** The code that activates the stop, the same for every entry. */
+  activationCode: string;
+  /** The word on the stop's QR card, if it has one. */
+  cardWord?: string;
+  /** True if the stop starts as soon as it's reached, with no code. */
+  activatesItself: boolean;
+  /** The puzzle; missing if it has been deleted. */
+  puzzleDetail?: PuzzleService.Puzzle;
+}
+
+/** A quest as it's defined, apart from who plays it and how they're doing. */
+export interface DefinedQuest {
+  id: string;
+  name: string;
+  displayName: string;
+  visibility: QuestVisibility;
+  textAppPlayers: boolean;
+  /** True if no one plays it, and players get copies of it instead. */
+  template: boolean;
+  /** For a template: whether a copy starts as soon as it's made. */
+  startCopies: boolean;
+  /** For a template: whether every new player gets a copy. */
+  forNewPlayers: boolean;
+  /** The stops, in order. */
+  stops: QuestStop[];
+}
+
+/**
+ * Gets quests as they're defined, with their stops' puzzles, apart from
+ * their entries: so a template, which has none, is found as well.
+ * @param conditions which quests: by name, or by ID
+ * @returns the quests found, in the order of the IDs given, if any
+ */
+export async function getDefinedQuests(
+  conditions: { name: string } | { ids: readonly Types.ObjectId[] }
+): Promise<DefinedQuest[]> {
+  const quests = await QuestModel.find(
+    "name" in conditions
+      ? { name: conditions.name }
+      : { _id: { $in: conditions.ids } },
+    { entries: 0, challenges: 0 }
+  ).lean();
+  const puzzleIds = quests.flatMap((quest) =>
+    quest.puzzles.map((stop) => stop.puzzleId)
+  );
+  const puzzles = new Map(
+    (await PuzzleModel.find({ _id: { $in: puzzleIds } }).lean()).map(
+      (puzzle) => [
+        puzzle._id.toString(),
+        new PuzzleService.Puzzle(
+          puzzle as unknown as PuzzleService.PuzzleDefinition
+        ),
+      ]
+    )
+  );
+  const definitions = quests.map((quest): DefinedQuest => ({
+    id: quest._id.toString(),
+    name: quest.name,
+    displayName: quest.displayName,
+    visibility: (quest.visibility ?? "public") as QuestVisibility,
+    textAppPlayers: quest.textAppPlayers ?? false,
+    template: quest.template ?? false,
+    startCopies: quest.startCopies ?? false,
+    forNewPlayers: quest.forNewPlayers ?? false,
+    stops: quest.puzzles.map((stop) => {
+      const puzzleDetail = puzzles.get(stop.puzzleId.toString());
+      return {
+        puzzleName: puzzleDetail?.name ?? missingPuzzleName(stop.puzzleId),
+        activationCode: stop.activationCode,
+        ...(stop.cardWord ? { cardWord: stop.cardWord } : {}),
+        activatesItself: stop.activatesItself ?? false,
+        ...(puzzleDetail ? { puzzleDetail } : {}),
+      };
+    }),
+  }));
+  if ("name" in conditions) {
+    return definitions;
+  }
+  const order = new Map(
+    conditions.ids.map((id, index) => [id.toString(), index])
+  );
+  return definitions.sort(
+    (a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)
+  );
 }
 
 /**
@@ -1612,6 +1767,57 @@ function newEntry(
 }
 
 /**
+ * Checks that a quest has players exactly when it isn't a template.
+ * @param questName the quest's name
+ * @param template whether it's a template
+ * @param entrantCount how many entrants it would have
+ * @returns the problem, if there is one
+ */
+function entrantsError(
+  questName: string,
+  template: boolean,
+  entrantCount: number
+): QuestErrorResult | undefined {
+  if (template && entrantCount > 0) {
+    return {
+      status: "error",
+      statusCode: 400,
+      reason: "invalid-quest",
+      field: "entrants",
+      message: `Quest ${questName} is a template, which no one plays, so it can't have entrants`,
+    };
+  }
+  if (!template && entrantCount === 0) {
+    return {
+      status: "error",
+      statusCode: 400,
+      reason: "invalid-quest",
+      field: "entrants",
+      message:
+        "Quest definition must contain at least one user or team to play it",
+    };
+  }
+  return undefined;
+}
+
+/**
+ * A template's own settings, stored only on templates.
+ * @param template whether the quest is a template
+ * @param settings the settings given, if any
+ * @returns the fields to store
+ */
+function templateSettings(
+  template: boolean,
+  settings: Pick<QuestDefinition, "startCopies" | "forNewPlayers">
+) {
+  return {
+    template,
+    startCopies: template && (settings.startCopies ?? false),
+    forNewPlayers: template && (settings.forNewPlayers ?? false),
+  };
+}
+
+/**
  * Creates a quest in the data store.
  * @param questDefinition the definition of the quest to create.
  * @returns a response object containing a status, status code, and data
@@ -1638,6 +1844,11 @@ export async function createQuest(
   const entrants = await findEntrants(questDefinition.entrants ?? []);
   if ("status" in entrants) {
     return entrants;
+  }
+  const template = questDefinition.template ?? false;
+  const shapeError = entrantsError(questName, template, entrants.length);
+  if (shapeError) {
+    return shapeError;
   }
   const taken = await nameTakenError(questName);
   if (taken) {
@@ -1669,6 +1880,7 @@ export async function createQuest(
     displayName: questDefinition.displayName || questName,
     visibility: questDefinition.visibility ?? "public",
     textAppPlayers: questDefinition.textAppPlayers ?? false,
+    ...templateSettings(template, questDefinition),
     puzzles: stops,
     entries: entrants.map((entrant) => newEntry(entrant, stops)),
   });
@@ -1980,6 +2192,22 @@ export async function updateQuest(
         )
       );
     }
+    const template = questDefinition.template ?? foundQuest.template ?? false;
+    const shapeError = entrantsError(
+      questDefinition.name,
+      template,
+      foundQuest.entries.length
+    );
+    if (shapeError) {
+      return shapeError;
+    }
+    foundQuest.set(
+      templateSettings(template, {
+        startCopies: questDefinition.startCopies ?? foundQuest.startCopies,
+        forNewPlayers:
+          questDefinition.forNewPlayers ?? foundQuest.forNewPlayers,
+      })
+    );
     try {
       await foundQuest.save();
     } catch (err) {
@@ -2268,6 +2496,31 @@ async function toActionTarget(target: EntryTarget): Promise<ActionTarget> {
 }
 
 /**
+ * The error for playing, running or messaging a template, which no one plays.
+ * @param questName the template's name
+ * @returns the error result
+ */
+export function templateNotPlayedError(questName: string): QuestErrorResult {
+  return {
+    status: "error",
+    statusCode: 400,
+    reason: "wrong-state",
+    message: `Quest ${questName} is a template, which isn't played`,
+  };
+}
+
+/**
+ * Whether a quest is a template.
+ * @param questName the quest's name
+ * @returns true if there's a template of that name
+ */
+export async function isTemplate(questName: string): Promise<boolean> {
+  return (
+    (await QuestModel.exists({ name: questName, template: true })) !== null
+  );
+}
+
+/**
  * Applies an action to a quest: loads the quest, finds the entries it
  * applies to (checking that a player may act on their own), applies the
  * rules to each, and saves the result once. An entry the rules refuse the
@@ -2297,6 +2550,9 @@ async function applyQuestAction<R>(
         reason: "not-found",
         message: `No quest with quest name ${questName} found`,
       };
+    }
+    if (quest.template) {
+      return templateNotPlayedError(questName);
     }
     const entries = await entriesFor(quest, target);
     if ("status" in entries) {

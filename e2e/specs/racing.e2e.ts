@@ -152,7 +152,7 @@ describe("a race", () => {
     ).toHaveText(expect.stringContaining("Not yet started"));
     const quest = await api("GET", `/quests/${questName}`, admin);
     expect(quest.entries).toHaveLength(2);
-    for (const stop of quest.entries[0].puzzles) {
+    for (const stop of quest.stops) {
       codes.set(stop.puzzleName, stop.activationCode);
     }
     await expectAccessible();

@@ -10,6 +10,7 @@ import {
   ok,
   refusal,
   withOneEntry,
+  asAdminQuest,
   SERVER_INFO,
 } from "../../test/fakes";
 import QuestConsole from "./QuestConsole";
@@ -189,7 +190,7 @@ const EVENTS = [
 ];
 
 /** The quest as the API gives it, played by the Reds alone. */
-const asStored = (quest: typeof RUNNING) => withOneEntry(quest);
+const asStored = (quest: typeof RUNNING) => asAdminQuest(withOneEntry(quest));
 
 /**
  * Has the API answer with this quest and its events.
@@ -204,7 +205,13 @@ function apiQuest(
   events: object[] = EVENTS,
   challenges: object[] = []
 ) {
-  const stored = quest && ("entries" in quest ? quest : withOneEntry(quest));
+  const stored =
+    quest &&
+    asAdminQuest(
+      ("entries" in quest
+        ? quest
+        : withOneEntry(quest)) as unknown as Parameters<typeof asAdminQuest>[0]
+    );
   return vi.spyOn(api, "GET").mockImplementation((async (path: string) => {
     if (path === "/quests/{questName}") {
       return stored ? ok(stored) : refusal("not-found", "No such quest");
@@ -759,7 +766,7 @@ describe("the quest console", () => {
     apiQuest(RUNNING);
     const patch = vi
       .spyOn(api, "PATCH")
-      .mockResolvedValue(ok(withOneEntry(RUNNING)) as never);
+      .mockResolvedValue(ok(asStored(RUNNING)) as never);
     show();
 
     const setting = await screen.findByLabelText(
@@ -823,6 +830,63 @@ describe("the quest console", () => {
     expect(
       await screen.findByRole("heading", { name: "Quest not found" })
     ).toBeVisible();
+  });
+});
+
+describe("a template's page", () => {
+  const TEMPLATE = {
+    questName: "tutorial",
+    displayName: "Learn to Play",
+    visibility: "public",
+    textPlayersWithApp: false,
+    template: true,
+    startCopies: true,
+    forNewPlayers: false,
+    stops: [
+      {
+        puzzleName: "riddle",
+        displayName: "The riddle",
+        activationCode: "RIDDLE1",
+        cardWord: null,
+        activatesItself: false,
+        solutionText: "riddle solved",
+        hints: [],
+      },
+      {
+        puzzleName: "finale",
+        displayName: "The finale",
+        activationCode: "FINALE1",
+        cardWord: null,
+        activatesItself: true,
+        solutionText: "finale solved",
+        hints: [],
+      },
+    ],
+    entries: [],
+  };
+
+  it("shows its stops and what its copies get, with nothing to run or follow", async () => {
+    apiQuest(TEMPLATE);
+    const post = vi.spyOn(api, "POST");
+    show("/quest/tutorial");
+
+    expect(
+      await screen.findByRole("heading", { name: "Learn to Play" })
+    ).toBeVisible();
+    expect(screen.getByText(/A template: no one plays it/)).toBeVisible();
+    expect(screen.getByText("Start as soon as they're made")).toBeVisible();
+    expect(screen.getByText("Don't get a copy")).toBeVisible();
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("1The riddleRIDDLE10riddle solved");
+    expect(rows[2]).toHaveTextContent("None: starts when reached");
+    expect(
+      screen.getByRole("link", { name: "QR cards to print (PDF)" })
+    ).toHaveAttribute("href", "/api/v1/quests/tutorial/qr-cards");
+    // Nothing to start, and nothing to follow live.
+    expect(screen.queryByRole("button", { name: /Start/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Follow along" })).toBeNull();
+    // Not even a live ticket, which is asked for with a POST.
+    expect(post).not.toHaveBeenCalled();
   });
 });
 
@@ -928,7 +992,9 @@ describe("the quest console, for a race", () => {
   it("runs the team chosen in the address alone", async () => {
     const user = userEvent.setup();
     apiQuest(RACE, RACE_EVENTS);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(RACE) as never);
+    const post = vi
+      .spyOn(api, "POST")
+      .mockResolvedValue(ok(asAdminQuest(RACE)) as never);
     show("/quest/trail?entry=team:blues");
 
     const blues = within(
@@ -968,7 +1034,9 @@ describe("the quest console, for a race", () => {
   it("starts a player on their own by their user name", async () => {
     const user = userEvent.setup();
     apiQuest(RACE, RACE_EVENTS);
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(RACE) as never);
+    const post = vi
+      .spyOn(api, "POST")
+      .mockResolvedValue(ok(asAdminQuest(RACE)) as never);
     show("/quest/trail?entry=player:sam");
 
     const sam = within(
@@ -998,7 +1066,9 @@ describe("the quest console, for a race", () => {
     async (label, action, title) => {
       const user = userEvent.setup();
       apiQuest(RACE, RACE_EVENTS);
-      const post = vi.spyOn(api, "POST").mockResolvedValue(ok(RACE) as never);
+      const post = vi
+        .spyOn(api, "POST")
+        .mockResolvedValue(ok(asAdminQuest(RACE)) as never);
       show();
 
       await user.click(await screen.findByRole("button", { name: label }));
@@ -1016,7 +1086,9 @@ describe("the quest console, for a race", () => {
     const user = userEvent.setup();
     const [reds, blues, sam] = RACE.entries;
     apiQuest({ ...RACE, entries: [{ ...reds!, paused: true }, blues!, sam!] });
-    const post = vi.spyOn(api, "POST").mockResolvedValue(ok(RACE) as never);
+    const post = vi
+      .spyOn(api, "POST")
+      .mockResolvedValue(ok(asAdminQuest(RACE)) as never);
     show();
 
     await user.click(await screen.findByRole("button", { name: "Resume all" }));

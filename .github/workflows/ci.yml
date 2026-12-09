@@ -93,7 +93,11 @@ jobs:
       # itself sends nothing unless asked to (--open). oasdiff-levels.txt
       # allows a response's enumerations to gain values, which 1.0 promises
       # it may (clients treat unknown values sensibly); its format allows no
-      # comments, so the reason is here.
+      # comments, so the reason is here. oasdiff-ignore.txt lists the breaking
+      # changes decision 0031 allows once, in the pull request that makes
+      # them: the staff view's entries losing the stop definitions that moved
+      # to its stops. It's removed in the next pull request, whose base has
+      # already lost them, so that nothing else with the same wording slips by.
       - name: Check for breaking changes
         run: >-
           docker run --rm
@@ -102,6 +106,7 @@ jobs:
           breaking /base/base-openapi.json packages/api-client/openapi.json
           --fail-on ERR
           --severity-levels .github/oasdiff-levels.txt
+          --err-ignore .github/oasdiff-ignore.txt
 
   audit:
     name: Dependency audit

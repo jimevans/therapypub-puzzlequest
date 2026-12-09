@@ -176,11 +176,15 @@ describe("a quest several entrants race", () => {
         "notStarted",
       ],
     ]);
-    // One activation code for each stop, the same for every entrant.
+    // One activation code for each stop, the same for every entrant: the
+    // quest's stops have them, and the entries their progress alone.
+    expect(
+      quest.stops.map((stop: { activationCode: string }) => stop.activationCode)
+    ).toEqual(["code-1", "code-2", "code-3"]);
     for (const entry of quest.entries) {
-      expect(
-        entry.puzzles.map((p: { activationCode: string }) => p.activationCode)
-      ).toEqual(["code-1", "code-2", "code-3"]);
+      for (const puzzle of entry.puzzles) {
+        expect(puzzle).not.toHaveProperty("activationCode");
+      }
     }
   });
 
@@ -477,18 +481,25 @@ describe("a quest's entrants", () => {
     return as("admin", "patch", "/quests/race").send(body);
   }
 
-  it("must include at least one", async () => {
+  it("must include at least one, unless the quest is a template", async () => {
     const created = await as("admin", "post", "/quests").send({
       questName: "empty",
       displayName: "Empty",
       entrants: [],
     });
-    expect(created.status).toBe(400);
-    expect(bodyOf(created).errors).toEqual([
-      { path: "body.entrants", message: expect.any(String) },
-    ]);
+    expect(created.status).toBe(422);
+    expect(bodyOf(created)).toMatchObject({
+      type: "/problems/invalid-quest",
+      detail:
+        "Quest definition must contain at least one user or team to play it",
+    });
+    expect(await QuestModel.exists({ name: "empty" })).toBeNull();
 
-    expect((await update({ entrants: [] })).status).toBe(400);
+    const emptied = await update({ entrants: [] });
+    expect(emptied.status).toBe(422);
+    expect(bodyOf(emptied).type).toBe("/problems/invalid-quest");
+    const stored = await QuestModel.findOne({ name: "race" }).lean();
+    expect(stored!.entries).toHaveLength(3);
   });
 
   it("can't include a player twice, as a user and in a team", async () => {

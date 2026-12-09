@@ -57,7 +57,8 @@ them:
   change except a response's enumeration gaining a value (which clients
   tolerate, above); and the live-update messages, which no route refers to,
   are compared with `packages/api-client/live-updates.json` by a test. A
-  change that must break goes in `/api/v2`, alongside v1.
+  change that must break goes in `/api/v2`, alongside v1. (One exception,
+  before any public client: [0031](0031-stops-apart-from-entries.md).)
 - Generated Swift and Kotlin clients get real enums and one type per shape.
 - A change to the wire format is a change to the mapping, not to storage, and
   storage can change without changing the API.

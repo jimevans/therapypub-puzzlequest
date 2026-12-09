@@ -211,21 +211,45 @@ describe("a quest, as an administrator sees it", () => {
       confirmation: "Thanks",
       answeredAt: null,
     });
+    // How each stop is defined, the same for every entry.
+    expect(quest.template).toBe(false);
+    expect(quest).not.toHaveProperty("startCopies");
     expect(
-      entry.puzzles.map((p: { activationCode: string }) => p.activationCode)
+      quest.stops.map((stop: { activationCode: string }) => stop.activationCode)
     ).toEqual(["code-1", "code-2", "code-3"]);
-    expect(entry.puzzles[1]).toMatchObject({
-      solutionText: "second solution",
+    // Unset values are null, not left out.
+    expect(quest.stops[2]).toEqual({
+      puzzleName: "third",
+      displayName: "THIRD",
+      activationCode: "code-3",
+      cardWord: null,
+      activatesItself: false,
+      solutionText: "third solution",
       hints: [expect.anything(), expect.anything()],
     });
-    // Unset values are null, not left out.
-    expect(entry.puzzles[2]).toMatchObject({
+    // Each entry has its progress, and what it has earned: the hints it has
+    // revealed and the solutions it has found, not the codes or the rest.
+    expect(entry.puzzles[0]).toMatchObject({
+      status: "completed",
+      solutionText: "first solution",
+      hints: [],
+    });
+    expect(entry.puzzles[1]).toMatchObject({
+      status: "inProgress",
+      hints: [expect.objectContaining({ text: "first hint" })],
+    });
+    expect(entry.puzzles[1]).not.toHaveProperty("solutionText");
+    expect(entry.puzzles[2]).toEqual({
+      puzzleName: "third",
+      displayName: "THIRD",
       status: "notReached",
-      solutionText: "third solution",
-      cardWord: null,
+      statusDescription: "Unavailable",
+      hintsRevealed: 0,
       activationTime: null,
       startTime: null,
       endTime: null,
+      skipped: false,
+      hints: [],
     });
     expect(entry.rank).toBeNull();
     expect(entry.id).toBe(await entryIdOf("quest"));
@@ -295,11 +319,10 @@ describe("managing a quest", () => {
           entrant: { kind: "player", name: "other" },
           status: "notStarted",
           statusDescription: "Not yet started",
-          puzzles: [
-            { puzzleName: "first", activationCode: expect.any(String) },
-          ],
+          puzzles: [{ puzzleName: "first", status: "notReached" }],
         },
       ],
+      stops: [{ puzzleName: "first", activationCode: expect.any(String) }],
     });
   });
 
@@ -364,9 +387,8 @@ describe("managing a quest", () => {
 });
 
 describe("copying a quest", () => {
-  const codesOf = (quest: {
-    entries: { puzzles: { activationCode: string }[] }[];
-  }) => quest.entries[0].puzzles.map((puzzle) => puzzle.activationCode);
+  const codesOf = (quest: { stops: { activationCode: string }[] }) =>
+    quest.stops.map((stop) => stop.activationCode);
 
   it("makes an unstarted quest of the same stops, for its new entrants", async () => {
     await as("admin", "patch", "/quests/quest").send({
@@ -405,10 +427,10 @@ describe("copying a quest", () => {
     });
     const [entry] = copy.entries;
     expect(
-      entry.puzzles.map(
-        (puzzle: { puzzleName: string; cardWord: string | null }) => [
-          puzzle.puzzleName,
-          puzzle.cardWord,
+      copy.stops.map(
+        (stop: { puzzleName: string; cardWord: string | null }) => [
+          stop.puzzleName,
+          stop.cardWord,
         ]
       )
     ).toEqual([
@@ -491,8 +513,8 @@ describe("copying a quest", () => {
 
 describe("a stop's card word", () => {
   const words = async () =>
-    bodyOf(await as("admin", "get", "/quests/quest")).entries[0].puzzles.map(
-      (puzzle: { cardWord: string | null }) => puzzle.cardWord
+    bodyOf(await as("admin", "get", "/quests/quest")).stops.map(
+      (stop: { cardWord: string | null }) => stop.cardWord
     );
 
   it("is set, kept when left out, and removed when empty", async () => {
@@ -542,8 +564,8 @@ describe("a stop's card word", () => {
 
 describe("a stop that activates itself", () => {
   const settings = async () =>
-    bodyOf(await as("admin", "get", "/quests/quest")).entries[0].puzzles.map(
-      (puzzle: { activatesItself: boolean }) => puzzle.activatesItself
+    bodyOf(await as("admin", "get", "/quests/quest")).stops.map(
+      (stop: { activatesItself: boolean }) => stop.activatesItself
     );
   const allActivateThemselves = () =>
     as("admin", "patch", "/quests/quest").send({
@@ -629,8 +651,8 @@ describe("a stop that activates itself", () => {
     );
 
     expect(
-      copy.entries[0].puzzles.map(
-        (puzzle: { activatesItself: boolean }) => puzzle.activatesItself
+      copy.stops.map(
+        (stop: { activatesItself: boolean }) => stop.activatesItself
       )
     ).toEqual([true, false, false]);
   });

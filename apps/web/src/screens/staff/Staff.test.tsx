@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../api";
-import { ok, refusal, withOneEntry } from "../../test/fakes";
+import { asStaffQuest, ok, refusal, withOneEntry } from "../../test/fakes";
 import StaffHome from "./StaffHome";
 import StaffQuest from "./StaffQuest";
 
@@ -211,7 +211,9 @@ describe("staff's home, with a race", () => {
 
 describe("a quest, as staff follow it", () => {
   it("shows every stop in order, and where the players are", async () => {
-    vi.spyOn(api, "GET").mockResolvedValue(ok(withOneEntry(QUEST)) as never);
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok(asStaffQuest(withOneEntry(QUEST))) as never
+    );
     show(<StaffQuest />, "/quest/trail", "/quest/:name");
 
     const steps = within(
@@ -231,7 +233,9 @@ describe("a quest, as staff follow it", () => {
 
   it("shows any stop's QR code for the players to scan", async () => {
     const user = userEvent.setup();
-    vi.spyOn(api, "GET").mockResolvedValue(ok(withOneEntry(QUEST)) as never);
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok(asStaffQuest(withOneEntry(QUEST))) as never
+    );
     show(<StaffQuest />, "/quest/trail", "/quest/:name");
 
     await user.click(
@@ -252,9 +256,34 @@ describe("a quest, as staff follow it", () => {
     ).toBeInTheDocument();
   });
 
+  it("has no QR code for a stop that starts without one", async () => {
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok(
+        asStaffQuest(
+          withOneEntry({
+            ...QUEST,
+            puzzles: QUEST.puzzles.map((stop, index) =>
+              index === 2 ? { ...stop, activatesItself: true } : stop
+            ),
+          })
+        )
+      ) as never
+    );
+    show(<StaffQuest />, "/quest/trail", "/quest/:name");
+
+    expect(
+      await screen.findByRole("button", { name: "QR code for The cipher" })
+    ).toBeVisible();
+    const steps = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(steps[2]).toHaveTextContent("No code: starts when reached");
+    expect(
+      screen.queryByRole("button", { name: "QR code for The finale" })
+    ).not.toBeInTheDocument();
+  });
+
   it("says when the quest is paused", async () => {
     vi.spyOn(api, "GET").mockResolvedValue(
-      ok(withOneEntry({ ...QUEST, paused: true })) as never
+      ok(asStaffQuest(withOneEntry({ ...QUEST, paused: true }))) as never
     );
     show(<StaffQuest />, "/quest/trail", "/quest/:name");
 
@@ -266,23 +295,29 @@ describe("a quest, as staff follow it", () => {
   it("shows each team in a race, with its own stops", async () => {
     const [reds] = withOneEntry(QUEST).entries;
     vi.spyOn(api, "GET").mockResolvedValue(
-      ok({
-        questName: "trail",
-        displayName: "The Trail",
-        entries: [
-          reds,
-          {
-            ...reds,
-            id: "entry-2",
-            entrant: { kind: "team", name: "blues", displayName: "The Blues" },
-            puzzles: [
-              step("riddle", 2, "In progress"),
-              step("cipher", 0, "Unavailable"),
-              step("finale", 0, "Unavailable"),
-            ],
-          },
-        ],
-      }) as never
+      ok(
+        asStaffQuest({
+          questName: "trail",
+          displayName: "The Trail",
+          entries: [
+            reds,
+            {
+              ...reds,
+              id: "entry-2",
+              entrant: {
+                kind: "team",
+                name: "blues",
+                displayName: "The Blues",
+              },
+              puzzles: [
+                step("riddle", 2, "In progress"),
+                step("cipher", 0, "Unavailable"),
+                step("finale", 0, "Unavailable"),
+              ],
+            },
+          ],
+        })
+      ) as never
     );
     show(<StaffQuest />, "/quest/trail", "/quest/:name");
 
@@ -304,21 +339,27 @@ describe("a quest, as staff follow it", () => {
   it("puts the teams in a race in leaderboard order, with their ranks", async () => {
     const [reds] = withOneEntry(QUEST).entries;
     vi.spyOn(api, "GET").mockResolvedValue(
-      ok({
-        questName: "trail",
-        displayName: "The Trail",
-        entries: [
-          reds,
-          {
-            ...reds,
-            id: "entry-2",
-            entrant: { kind: "team", name: "blues", displayName: "The Blues" },
-            status: "completed",
-            statusDescription: "Completed",
-            rank: 1,
-          },
-        ],
-      }) as never
+      ok(
+        asStaffQuest({
+          questName: "trail",
+          displayName: "The Trail",
+          entries: [
+            reds,
+            {
+              ...reds,
+              id: "entry-2",
+              entrant: {
+                kind: "team",
+                name: "blues",
+                displayName: "The Blues",
+              },
+              status: "completed",
+              statusDescription: "Completed",
+              rank: 1,
+            },
+          ],
+        })
+      ) as never
     );
     show(<StaffQuest />, "/quest/trail", "/quest/:name");
 

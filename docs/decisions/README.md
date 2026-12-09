@@ -35,6 +35,7 @@ ask.
 - [0028. The server runs in Docker on a VPS, from an image CI builds](0028-docker-deployment.md)
 - [0029. One address: thepuzzlequest.com is for email only](0029-one-address.md)
 - [0030. After cPanel: the Docker server alone, at one address](0030-after-cpanel.md)
+- [0031. A quest's stops apart from its entries, once, before any public client](0031-stops-apart-from-entries.md)
 
 To add one, copy the shape of an existing record (status, date, context,
 decision, consequences, alternatives), number it next, and add it here. A

@@ -48,7 +48,16 @@ export interface QuestFormValues {
   displayName: string;
   /** Whether only its players, staff, and those given a link can follow it. */
   isPrivate: boolean;
-  /** The teams and players playing it, in order; at least one. */
+  /**
+   * Whether it's a template: no one plays it, and players get copies of it.
+   * A template has no teams or players.
+   */
+  isTemplate: boolean;
+  /** For a template: whether a player's copy starts as soon as it's made. */
+  startCopies: boolean;
+  /** For a template: whether every new player gets a copy. */
+  forNewPlayers: boolean;
+  /** The teams and players playing it, in order; at least one, unless it's a template. */
   entrants: EntrantValues[];
   stops: StopValues[];
 }
@@ -63,6 +72,9 @@ export function formValuesOf(quest?: Quest): QuestFormValues {
     questName: quest?.questName ?? "",
     displayName: quest?.displayName ?? "",
     isPrivate: quest?.visibility === "private",
+    isTemplate: quest?.template ?? false,
+    startCopies: quest?.startCopies ?? false,
+    forNewPlayers: quest?.forNewPlayers ?? false,
     // A deleted team or player has no name to send, so it can't stay.
     entrants:
       quest?.entries.flatMap(({ entrant, status }) =>
@@ -77,27 +89,27 @@ export function formValuesOf(quest?: Quest): QuestFormValues {
               },
             ]
       ) ?? [],
-    stops:
-      stopsOf(quest).map((puzzle) => ({
-        puzzleName: puzzle.puzzleName,
-        displayName: puzzle.displayName ?? puzzle.puzzleName,
-        activationCode: puzzle.activationCode,
-        cardWord: puzzle.cardWord ?? "",
-        activatesItself: puzzle.activatesItself ?? false,
-      })) ?? [],
+    stops: stopsOf(quest).map((stop) => ({
+      puzzleName: stop.puzzleName,
+      displayName: stop.displayName,
+      activationCode: stop.activationCode,
+      cardWord: stop.cardWord ?? "",
+      activatesItself: stop.activatesItself,
+    })),
   };
 }
 
+/** One of a quest's stops, as the quest defines it. */
+export type QuestStop = Schemas["QuestStop"];
+
 /**
- * The quest's stops, in order. Every entry plays the same stops, so any
- * entry's list of puzzles gives them, with their activation codes.
+ * The quest's stops, in order, as the quest defines them: the same for every
+ * entry, and for a template, which has none.
  * @param quest the quest as stored, if it exists
  * @returns its stops
  */
-export function stopsOf(
-  quest: Quest | undefined
-): Quest["entries"][number]["puzzles"] {
-  return quest?.entries[0]?.puzzles ?? [];
+export function stopsOf(quest: Quest | undefined): QuestStop[] {
+  return quest?.stops ?? [];
 }
 
 /**
@@ -162,7 +174,15 @@ export async function saveQuest(
   values: QuestFormValues,
   existing: Quest | undefined
 ): Promise<string> {
-  const entrants = values.entrants.map(({ kind, name }) => ({ kind, name }));
+  // A template has no players; its own settings count only for a template.
+  const entrants = values.isTemplate
+    ? []
+    : values.entrants.map(({ kind, name }) => ({ kind, name }));
+  const template = {
+    template: values.isTemplate,
+    startCopies: values.isTemplate && values.startCopies,
+    forNewPlayers: values.isTemplate && values.forNewPlayers,
+  };
   const puzzles = values.stops.map(
     ({ puzzleName, cardWord, activatesItself }) => ({
       puzzleName,
@@ -178,6 +198,7 @@ export async function saveQuest(
         body: {
           displayName: values.displayName,
           visibility,
+          ...template,
           entrants,
           puzzles,
         },
@@ -192,6 +213,7 @@ export async function saveQuest(
         questName: name,
         displayName: values.displayName,
         visibility,
+        ...template,
         entrants,
         puzzles,
       },

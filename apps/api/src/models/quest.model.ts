@@ -247,6 +247,22 @@ const questSchema = new Schema(
      * Unset, as on quests made before 1.1.0, means false.
      */
     textAppPlayers: { type: Boolean, default: false },
+    /**
+     * True if the quest is a template: no one plays it, and players get their
+     * own copies of it. A template has no entries. Unset, as on quests made
+     * before 1.9.0, means false.
+     */
+    template: { type: Boolean, default: false },
+    /**
+     * For a template: whether a player's copy starts as soon as it's made,
+     * rather than waiting for staff to start it. Unset means false.
+     */
+    startCopies: { type: Boolean, default: false },
+    /**
+     * For a template: whether every new player gets a copy when they sign
+     * up. Unset means false.
+     */
+    forNewPlayers: { type: Boolean, default: false },
   },
   {
     // Saving fails with a VersionError if the quest was saved by someone else

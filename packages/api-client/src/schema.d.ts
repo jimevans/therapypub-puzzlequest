@@ -1233,7 +1233,7 @@ export interface paths {
         };
         /**
          * Follow a quest as staff
-         * @description Every entry of the quest, each with every stop, in order, whether or not its players have reached it, with its live status, times, and activation code. No solutions or hint text.
+         * @description The quest's stops, in order, with their activation codes, and every entry's progress on each stop, whether or not its players have reached it: live status and times. No solutions or hint text. A template, which no one plays, is not found.
          */
         get: operations["getStaffQuest"];
         put?: never;
@@ -1472,8 +1472,30 @@ export interface components {
             visibility?: "public" | "private";
             /** @description Whether the puzzle master's messages are texted to players who have the app, as well as shown in it; false unless turned on. Only for administrators. */
             textPlayersWithApp?: boolean;
-            /** @description The users and teams playing the quest, in order, each with its own progress. A player sees only their own entry. */
+            /** @description True if the quest is a template: no one plays it, so it has no entries, and players get copies of it. Only for administrators. */
+            template?: boolean;
+            /** @description For a template: whether a player's copy starts as soon as it's made, rather than waiting to be started. Only for administrators, and only on templates. */
+            startCopies?: boolean;
+            /** @description For a template: whether every new player gets a copy when they sign up. Only for administrators, and only on templates. */
+            forNewPlayers?: boolean;
+            /** @description The quest's stops, in order, as the quest defines them: each one's code, card word, setting, solution and hints. Entries have each one's progress. Only for administrators. */
+            stops?: components["schemas"]["QuestStop"][];
+            /** @description The users and teams playing the quest, in order, each with its own progress and what it has earned. A player sees only their own entry. A template has none. */
             entries: components["schemas"]["QuestEntry"][];
+        };
+        QuestStop: {
+            puzzleName: string;
+            displayName: string;
+            /** @description The code that activates the stop, the same for every entry; printed as its QR code. */
+            activationCode: string;
+            /** @description The word or phrase on the stop's QR card; null if it has none. */
+            cardWord: string | null;
+            /** @description True if the stop starts as soon as an entry reaches it, with no code to find; it has no QR card. */
+            activatesItself: boolean;
+            /** @description The solution as shown once solved. */
+            solutionText: string;
+            /** @description All of the puzzle's hints, in the order they're revealed. */
+            hints: components["schemas"]["HintDefinition"][];
         };
         QuestEntry: {
             /** @description The entry's ID. */
@@ -1535,12 +1557,6 @@ export interface components {
             statusDescription: string;
             /** @description How many of the puzzle's hints the entry has revealed. */
             hintsRevealed: number;
-            /** @description Only for administrators. */
-            activationCode?: string;
-            /** @description The word or phrase on the stop's QR card; null if it has none. Only for administrators: absent for players. */
-            cardWord?: string | null;
-            /** @description True if the stop activates itself when the entry reaches it, with no code to find; it has no QR card. Only for administrators: players see the stop in progress once reached. */
-            activatesItself?: boolean;
             /** @description When the entry activated the stop; null until it has. */
             activationTime: string | null;
             /** @description When the stop became the entry's next, to find and activate; null until it has. */
@@ -1549,9 +1565,9 @@ export interface components {
             endTime: string | null;
             /** @description True if an administrator skipped the stop for the entry, completing it with no penalty, rather than its players solving it. */
             skipped: boolean;
-            /** @description The solution as shown once solved. Players see it once the stop is completed; administrators, always. */
+            /** @description The solution as shown once solved: only once the entry has completed the stop. */
             solutionText?: string;
-            /** @description The puzzle's hints: for players, those revealed; for administrators, all of them. */
+            /** @description The puzzle's hints the entry has revealed, in order. */
             hints: components["schemas"]["HintDefinition"][];
         };
         /**
@@ -1828,7 +1844,19 @@ export interface components {
         StaffQuest: {
             questName: string;
             displayName: string;
+            /** @description The quest's stops, in order, as defined: the same for every entry. */
+            stops: components["schemas"]["StaffQuestStop"][];
             entries: components["schemas"]["StaffQuestEntry"][];
+        };
+        StaffQuestStop: {
+            puzzleName: string;
+            displayName: string;
+            /** @description The code that unlocks the stop, the same for every entry, which staff show the players as a QR code. */
+            activationCode: string;
+            /** @description True if the stop starts as soon as an entry reaches it, with no code to show. */
+            activatesItself: boolean;
+            /** @description How many hints the puzzle has. */
+            hintCount: number;
         };
         StaffQuestEntry: {
             /** @description The entry's ID. */
@@ -1846,18 +1874,13 @@ export interface components {
         };
         StaffStop: {
             puzzleName: string;
-            displayName: string;
             status: components["schemas"]["StopStatus"];
             /** @description The status in English words, for display; the wording may change, so act on status instead. */
             statusDescription: string;
-            /** @description The code that unlocks the stop, which staff show the players as a QR code. */
-            activationCode: string;
             /** @description True if an administrator skipped the stop for the entry, completing it with no penalty, rather than its players solving it. */
             skipped: boolean;
             /** @description How many of the puzzle's hints the entry has revealed. */
             hintsRevealed: number;
-            /** @description How many hints the puzzle has. */
-            hintCount: number;
             /** @description When the entry activated the stop; null until it has. */
             activationTime: string | null;
             /** @description When the stop became the entry's next, to find and activate; null until it has. */
@@ -4658,8 +4681,14 @@ export interface operations {
                     visibility?: "public" | "private";
                     /** @description Whether the puzzle master's messages and challenges are texted to players who have the app (whose phones get its push notifications), which shows them anyway, as well as to those who don't. New quests don't text them; turn it on to text them too. */
                     textPlayersWithApp?: boolean;
-                    /** @description The users and teams playing the quest, in order; at least one. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */
-                    entrants: {
+                    /** @description True for a template: no one plays it, so it has no entrants, and players get their own copies of it. A quest can become a template only once it has no entrants; a template becomes an ordinary quest only with entrants given in the same change. */
+                    template?: boolean;
+                    /** @description For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. Ignored for other quests. */
+                    startCopies?: boolean;
+                    /** @description For a template: whether every new player gets a copy when they sign up. Ignored for other quests. */
+                    forNewPlayers?: boolean;
+                    /** @description The users and teams playing the quest, in order: at least one, unless the quest is a template, which has none. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */
+                    entrants?: {
                         kind: components["schemas"]["EntrantKind"];
                         /** @description The user name or team name. */
                         name: string;
@@ -4769,7 +4798,7 @@ export interface operations {
                     questName: string;
                     /** @description The name players see. Left out, the copy has the original's. */
                     displayName?: string;
-                    /** @description The users and teams playing the quest, in order; at least one. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */
+                    /** @description The users and teams playing the quest, in order; at least one. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. */
                     entrants: {
                         kind: components["schemas"]["EntrantKind"];
                         /** @description The user name or team name. */
@@ -4997,7 +5026,13 @@ export interface operations {
                     visibility?: "public" | "private";
                     /** @description Whether the puzzle master's messages and challenges are texted to players who have the app (whose phones get its push notifications), which shows them anyway, as well as to those who don't. New quests don't text them; turn it on to text them too. */
                     textPlayersWithApp?: boolean;
-                    /** @description The users and teams playing the quest, in order; at least one. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */
+                    /** @description True for a template: no one plays it, so it has no entrants, and players get their own copies of it. A quest can become a template only once it has no entrants; a template becomes an ordinary quest only with entrants given in the same change. */
+                    template?: boolean;
+                    /** @description For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. Ignored for other quests. */
+                    startCopies?: boolean;
+                    /** @description For a template: whether every new player gets a copy when they sign up. Ignored for other quests. */
+                    forNewPlayers?: boolean;
+                    /** @description The users and teams playing the quest, in order: at least one, unless the quest is a template, which has none. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */
                     entrants?: {
                         kind: components["schemas"]["EntrantKind"];
                         /** @description The user name or team name. */

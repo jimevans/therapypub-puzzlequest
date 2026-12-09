@@ -33,6 +33,7 @@ import { staffQuestQuery } from "./staffQueries";
 type StaffQuest = Schemas["StaffQuest"];
 type Entry = StaffQuest["entries"][number];
 type Step = Entry["puzzles"][number];
+type Stop = StaffQuest["stops"][number];
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
@@ -48,11 +49,14 @@ function isCurrent(step: Step): boolean {
 function StepCard({
   entry,
   step,
+  stop,
   index,
   onShowQrCode,
 }: {
   entry: Entry;
   step: Step;
+  /** How the stop is defined, the same for every entry. */
+  stop: Stop | undefined;
   index: number;
   /** Shows the stop's QR code, for the players to scan. */
   onShowQrCode: () => void;
@@ -61,6 +65,8 @@ function StepCard({
     (progress) => progress.puzzleName === step.puzzleName
   );
   const current = isCurrent(step);
+  const name = stop?.displayName ?? step.puzzleName;
+  const hintCount = stop?.hintCount ?? 0;
   return (
     <li
       className={`${styles.step} ${current ? styles.current : ""} ${
@@ -71,7 +77,7 @@ function StepCard({
     >
       <div className={styles.stepHeading}>
         <span className={styles.stepNumber}>{copy.stepLabel(index + 1)}</span>
-        <span className={styles.stepName}>{step.displayName}</span>
+        <span className={styles.stepName}>{name}</span>
       </div>
       <p className={styles.stepStatus}>
         {current ? (
@@ -93,11 +99,11 @@ function StepCard({
             <dd>{at(step.endTime)}</dd>
           </>
         )}
-        {step.hintCount > 0 && step.status !== STEP_NOT_REACHED && (
+        {hintCount > 0 && step.status !== STEP_NOT_REACHED && (
           <>
             <dt>Hints</dt>
             <dd>
-              {step.hintsRevealed} of {step.hintCount}
+              {step.hintsRevealed} of {hintCount}
             </dd>
           </>
         )}
@@ -111,17 +117,22 @@ function StepCard({
         )}
       </dl>
       {/* A plain button, with the app's button styles: React Aria's would
-          make this screen several times larger. */}
-      <button
-        type="button"
-        className={`${buttonStyles.button} ${
-          current ? buttonStyles.primary : buttonStyles.secondary
-        }`}
-        aria-label={`QR code for ${step.displayName}`}
-        onClick={onShowQrCode}
-      >
-        QR code
-      </button>
+          make this screen several times larger. A stop that starts without
+          a code has none to show. */}
+      {stop?.activatesItself ? (
+        <p className={styles.stepStatus}>No code: starts when reached</p>
+      ) : (
+        <button
+          type="button"
+          className={`${buttonStyles.button} ${
+            current ? buttonStyles.primary : buttonStyles.secondary
+          }`}
+          aria-label={`QR code for ${name}`}
+          onClick={onShowQrCode}
+        >
+          QR code
+        </button>
+      )}
     </li>
   );
 }
@@ -132,10 +143,13 @@ function StepCard({
  */
 function EntryView({
   entry,
+  stops,
   single,
   onShowQrCode,
 }: {
   entry: Entry;
+  /** The quest's stops, as it defines them. */
+  stops: ReadonlyMap<string, Stop>;
   /** Whether it's the quest's only entry, which needs no heading. */
   single: boolean;
   onShowQrCode: (stop: QrCodeStop) => void;
@@ -170,22 +184,26 @@ function EntryView({
           single ? undefined : `Stops for ${entrantLabel(entry.entrant)}`
         }
       >
-        {entry.puzzles.map((step, index) => (
-          <StepCard
-            key={step.puzzleName}
-            entry={entry}
-            step={step}
-            index={index}
-            onShowQrCode={() =>
-              onShowQrCode({
-                number: index + 1,
-                puzzleName: step.puzzleName,
-                label: step.displayName,
-                activationCode: step.activationCode,
-              })
-            }
-          />
-        ))}
+        {entry.puzzles.map((step, index) => {
+          const stop = stops.get(step.puzzleName);
+          return (
+            <StepCard
+              key={step.puzzleName}
+              entry={entry}
+              step={step}
+              stop={stop}
+              index={index}
+              onShowQrCode={() =>
+                onShowQrCode({
+                  number: index + 1,
+                  puzzleName: step.puzzleName,
+                  label: stop?.displayName ?? step.puzzleName,
+                  activationCode: stop?.activationCode ?? "",
+                })
+              }
+            />
+          );
+        })}
       </ol>
     </>
   );
@@ -206,6 +224,7 @@ function EntryView({
 function QuestView({ quest }: { quest: StaffQuest }) {
   const [shown, setShown] = useState<QrCodeStop | null>(null);
   const encodedName = encodeURIComponent(quest.questName);
+  const stops = new Map(quest.stops.map((stop) => [stop.puzzleName, stop]));
   const announcement = useAnnouncement(
     entriesSnapshot(
       quest.entries.map((entry) => ({
@@ -213,7 +232,10 @@ function QuestView({ quest }: { quest: StaffQuest }) {
         name: entrantLabel(entry.entrant),
         paused: entry.paused,
         status: entry.status,
-        steps: entry.puzzles,
+        steps: entry.puzzles.map((step) => ({
+          ...step,
+          displayName: stops.get(step.puzzleName)?.displayName,
+        })),
       }))
     ),
     describeEntries
@@ -227,6 +249,7 @@ function QuestView({ quest }: { quest: StaffQuest }) {
         <EntryView
           key={entry.id}
           entry={entry}
+          stops={stops}
           single={quest.entries.length === 1}
           onShowQrCode={setShown}
         />

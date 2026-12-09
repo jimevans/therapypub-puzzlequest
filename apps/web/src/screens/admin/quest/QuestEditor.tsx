@@ -44,6 +44,10 @@ function EditorForm({ quest }: { quest?: Quest }) {
   // Re-renders as the stops' settings change, so each stop shows what its
   // own setting means.
   const stopValues = useWatch({ control, name: "stops" });
+  const isTemplate = useWatch({ control, name: "isTemplate" });
+  // A quest that players are in can't become a template, which has none:
+  // removing them is a step of its own.
+  const canBeTemplate = !quest || quest.entries.length === 0;
   const completed = isCompleted(quest);
   const fixed = completed ? fields.length : reachedCount(quest);
 
@@ -111,10 +115,40 @@ function EditorForm({ quest }: { quest?: Quest }) {
           </p>
         </div>
 
-        <EntrantsField
-          control={control}
-          error={errors.entrants?.message ?? errors.entrants?.root?.message}
-        />
+        {canBeTemplate && (
+          <div className={styles.field}>
+            <label>
+              <input
+                type="checkbox"
+                aria-describedby="template-description"
+                {...register("isTemplate")}
+              />{" "}
+              Template
+            </label>
+            <p id="template-description" className={styles.note}>
+              No one plays a template. Players get their own copies of it.
+            </p>
+          </div>
+        )}
+
+        {isTemplate ? (
+          <fieldset id="template-settings" className={styles.field}>
+            <legend>Copies</legend>
+            <label>
+              <input type="checkbox" {...register("startCopies")} /> Start each
+              copy as soon as it&apos;s made
+            </label>
+            <label>
+              <input type="checkbox" {...register("forNewPlayers")} /> Give a
+              copy to every new player
+            </label>
+          </fieldset>
+        ) : (
+          <EntrantsField
+            control={control}
+            error={errors.entrants?.message ?? errors.entrants?.root?.message}
+          />
+        )}
 
         <fieldset id="stops" className={styles.stops}>
           <legend>Stops</legend>

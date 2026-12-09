@@ -49,10 +49,7 @@ export function ActivityLog({
   const [showAll, setShowAll] = useState(false);
   const [everyone, setEveryone] = useState(false);
   const labels = new Map(
-    (quest.entries[0]?.puzzles ?? []).map((puzzle) => [
-      puzzle.puzzleName,
-      puzzle.displayName ?? puzzle.puzzleName,
-    ])
+    (quest.stops ?? []).map((stop) => [stop.puzzleName, stop.displayName])
   );
   // Names as the event log keeps them, to the names on screen.
   const entrantNames = new Map(

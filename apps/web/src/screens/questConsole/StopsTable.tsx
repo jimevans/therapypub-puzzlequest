@@ -17,9 +17,12 @@ import styles from "./QuestConsole.module.css";
 
 type Entry = Schemas["QuestEntry"];
 type QuestPuzzle = Entry["puzzles"][number];
+type QuestStop = Schemas["QuestStop"];
 
 interface StopsTableProps {
   questName: string;
+  /** The quest's stops, as it defines them. */
+  stops: QuestStop[];
   /** The entry whose progress to show. */
   entry: Entry;
   /**
@@ -44,6 +47,7 @@ export function puzzleLabel(puzzle: QuestPuzzle): string {
  */
 export function StopsTable({
   questName,
+  stops,
   entry,
   onSkip,
   onReset,
@@ -52,6 +56,8 @@ export function StopsTable({
   const running = entry.status !== QUEST_NOT_STARTED;
   const clockOf = (puzzleName: string) =>
     entry.progress.puzzles.find((clock) => clock.puzzleName === puzzleName);
+  // How each stop is defined; the entry has its progress.
+  const stopOf = new Map(stops.map((stop) => [stop.puzzleName, stop]));
 
   return (
     <div className={styles.stopsBox}>
@@ -72,6 +78,8 @@ export function StopsTable({
           {entry.puzzles.map((puzzle, index) => {
             const label = puzzleLabel(puzzle);
             const clock = clockOf(puzzle.puzzleName);
+            const stop = stopOf.get(puzzle.puzzleName);
+            const activatesItself = stop?.activatesItself ?? false;
             const canSkip =
               entry.status !== QUEST_COMPLETED &&
               (puzzle.status === STEP_AWAITING_ACTIVATION ||
@@ -86,27 +94,27 @@ export function StopsTable({
                   </Link>
                   {/* A phone has no room for the code's own column. */}
                   <span className={styles.phoneCode} aria-hidden="true">
-                    {puzzle.activatesItself ? NO_CODE : puzzle.activationCode}
+                    {activatesItself ? NO_CODE : stop?.activationCode}
                   </span>
                 </td>
                 <td>{puzzle.statusDescription}</td>
                 <td className={`${adminStyles.secondary} ${styles.code}`}>
-                  {puzzle.activatesItself ? (
+                  {activatesItself ? (
                     NO_CODE
                   ) : (
                     // Shortened on screen, but whole to copy or hear; the QR
                     // code's dialog shows all of it.
                     <span
                       className={styles.shortCode}
-                      title={puzzle.activationCode}
+                      title={stop?.activationCode}
                     >
-                      {puzzle.activationCode}
+                      {stop?.activationCode}
                     </span>
                   )}
                 </td>
                 <td className={adminStyles.secondary}>
-                  {puzzle.hints
-                    ? `${puzzle.hintsRevealed} of ${puzzle.hints.length}`
+                  {stop
+                    ? `${puzzle.hintsRevealed} of ${stop.hints.length}`
                     : puzzle.hintsRevealed}
                 </td>
                 <td className={`${adminStyles.secondary} ${styles.time}`}>
@@ -116,9 +124,9 @@ export function StopsTable({
                     "–"
                   )}
                 </td>
-                <td className={adminStyles.secondary}>{puzzle.solutionText}</td>
+                <td className={adminStyles.secondary}>{stop?.solutionText}</td>
                 <td className={adminStyles.rowActions}>
-                  {!puzzle.activatesItself && (
+                  {stop && !activatesItself && (
                     <Button
                       aria-label={`QR code for ${label}`}
                       onPress={() =>
@@ -126,7 +134,7 @@ export function StopsTable({
                           number: index + 1,
                           puzzleName: puzzle.puzzleName,
                           label,
-                          activationCode: puzzle.activationCode ?? "",
+                          activationCode: stop.activationCode,
                         })
                       }
                     >
