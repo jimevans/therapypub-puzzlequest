@@ -199,7 +199,7 @@ function EditorForm({ puzzle }: { puzzle?: Puzzle }) {
           rules={{ required: "Enter the solution's keywords" }}
           id="solution-keyword"
           label="Solution keywords"
-          description="Separated by commas. A guess must contain all of them; letter case, spacing, and punctuation don't matter."
+          description="Separated by commas. A guess must contain all of them, as whole words, and be at most 20 letters longer than they are; letter case, spacing, and punctuation don't matter."
           inputProps={{ autoCapitalize: "none" }}
         />
         <FormTextField

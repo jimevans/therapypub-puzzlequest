@@ -1,5 +1,5 @@
 import type { QuestEvent } from "./events.js";
-import { type SolutionMatcher, containsAllKeywords } from "./solution.js";
+import { type SolutionMatcher, matchesAllKeywords } from "./solution.js";
 import {
   type PuzzleRules,
   type PuzzleState,
@@ -102,6 +102,26 @@ function withPuzzleChanges(
       const change = changes.get(index);
       return change ? { ...puzzle, ...change } : puzzle;
     }),
+  };
+}
+
+/**
+ * Ends the pause still going on, if there is one.
+ * @param state the quest
+ * @param now the current time, when the pause ends
+ * @returns the quest, no longer paused
+ */
+function withPauseEnded(state: QuestState, now: Date): QuestState {
+  const pauses = state.pauses ?? [];
+  if (!isPaused(state)) {
+    return state;
+  }
+  return {
+    ...state,
+    pauses: [
+      ...pauses.slice(0, -1),
+      { ...pauses[pauses.length - 1], endTime: now },
+    ],
   };
 }
 
@@ -256,7 +276,7 @@ export function submitSolution(
   guess: string,
   rules: PuzzleRules,
   now: Date,
-  matcher: SolutionMatcher = containsAllKeywords
+  matcher: SolutionMatcher = matchesAllKeywords
 ): TransitionResult {
   const questError = checkInProgress(state);
   if (questError) {
@@ -380,20 +400,12 @@ export function pause(state: QuestState, now: Date): TransitionResult {
  * @returns the outcome
  */
 export function resume(state: QuestState, now: Date): TransitionResult {
-  const pauses = state.pauses ?? [];
   if (!isPaused(state)) {
     return fail("QUEST_NOT_PAUSED");
   }
-  return succeed(
-    {
-      ...state,
-      pauses: [
-        ...pauses.slice(0, -1),
-        { ...pauses[pauses.length - 1], endTime: now },
-      ],
-    },
-    [{ type: "QuestResumed", at: now }]
-  );
+  return succeed(withPauseEnded(state, now), [
+    { type: "QuestResumed", at: now },
+  ]);
 }
 
 /**
@@ -401,7 +413,9 @@ export function resume(state: QuestState, now: Date): TransitionResult {
  * penalty, as an administrator does; the next puzzle is reached (available
  * to activate, or in progress if it activates itself), or the quest is
  * complete. The puzzle is marked as skipped, and
- * its time so far still counts.
+ * its time so far still counts. Skipping works while the quest is paused;
+ * if it completes the quest, the pause ends then, since a completed quest
+ * isn't paused.
  * @param state the quest
  * @param puzzleName the name of the puzzle
  * @param now the current time
@@ -442,7 +456,10 @@ export function skipPuzzle(
   }
   events.push({ type: "QuestCompleted", at: now });
   return succeed(
-    withPuzzleChanges(state, changes, QuestStatus.COMPLETED),
+    withPauseEnded(
+      withPuzzleChanges(state, changes, QuestStatus.COMPLETED),
+      now
+    ),
     events
   );
 }

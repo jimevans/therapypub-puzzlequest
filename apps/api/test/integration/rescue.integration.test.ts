@@ -67,7 +67,7 @@ beforeEach(async () => {
       name: "riddle",
       displayName: "Riddle",
       // Badly written: "organ" is accepted, though the answer is a piano.
-      solutionKeyword: "o",
+      solutionKeyword: "organ",
       solutionDisplayText: "A piano",
       hints: [{ text: "It makes music", timePenalty: 60 }],
     },

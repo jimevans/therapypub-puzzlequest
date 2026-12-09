@@ -197,7 +197,7 @@ export const playingRoutes = [
     operationId: "attemptSolution",
     summary: "Guess a puzzle's solution",
     description:
-      "A guess is right if it contains each of the solution's keywords; letter case, spacing, and punctuation don't matter. Wrong guesses are limited for each player.",
+      "A guess is right if it contains each of the solution's keywords, as whole words, and is at most 20 letters longer than they are; letter case, accents, spacing, and punctuation don't matter. Wrong guesses are limited for each player.",
     tags: ["Playing"],
     access: "signedIn",
     before: [solutionRateLimiter],

@@ -276,7 +276,7 @@ function TextMessageForm({
         name="expectedResponse"
         id="expected-response"
         label="Answer's keywords (optional)"
-        description="Makes the message a challenge, which the players answer in the app or by text; with several teams, each answers its own. An answer is right if it contains every keyword. Separate keywords with commas; letter case, spacing, and punctuation don't matter."
+        description="Makes the message a challenge, which the players answer in the app or by text; with several teams, each answers its own. An answer is right if it contains every keyword, as whole words, and is at most 20 letters longer than they are. Separate keywords with commas; letter case, spacing, and punctuation don't matter."
       />
       <FormTextField
         control={control}

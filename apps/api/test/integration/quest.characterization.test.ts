@@ -727,8 +727,14 @@ describe("finishPuzzle", () => {
   it.each([
     ["BLUE and Red", true, "keywords match case-insensitively, in any order"],
     ["red", false, "every keyword must be present"],
-    ["redblue", true, "keywords may run together"],
-    ["infrared bluebird", true, "keywords match inside other words"],
+    ["red, then blue", true, "punctuation and other words don't matter"],
+    ["redblue", false, "keywords are whole words, so can't run together"],
+    ["infrared bluebird", false, "keywords don't match inside other words"],
+    [
+      "red orange yellow green blue purple",
+      false,
+      "a guess may be at most 20 letters longer than its keywords",
+    ],
   ])("guess %j is accepted: %s (%s)", async (guess, accepted) => {
     await createQuestWithFirstPuzzleInProgress();
 

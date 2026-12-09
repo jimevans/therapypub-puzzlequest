@@ -1071,7 +1071,7 @@ export interface paths {
         put?: never;
         /**
          * Guess a puzzle's solution
-         * @description A guess is right if it contains each of the solution's keywords; letter case, spacing, and punctuation don't matter. Wrong guesses are limited for each player.
+         * @description A guess is right if it contains each of the solution's keywords, as whole words, and is at most 20 letters longer than they are; letter case, accents, spacing, and punctuation don't matter. Wrong guesses are limited for each player.
          */
         post: operations["attemptSolution"];
         delete?: never;
@@ -1443,7 +1443,7 @@ export interface components {
             type: components["schemas"]["PuzzleType"];
             /** @description Markdown, for a text puzzle; the media file's path, for the others. */
             text: string;
-            /** @description The keywords a guess must contain, separated by commas; letter case, spacing, and punctuation don't matter. */
+            /** @description The keywords a guess must contain, as whole words, separated by commas; letter case, accents, spacing, and punctuation don't matter. A guess more than 20 letters longer than its keywords is wrong, so listing many answers at once doesn't work. */
             solutionKeyword: string;
             /** @description The solution as shown once it is solved. */
             solutionText: string;
@@ -4072,7 +4072,7 @@ export interface operations {
                      * @default
                      */
                     text?: string;
-                    /** @description The keywords a guess must contain, separated by commas; letter case, spacing, and punctuation don't matter. */
+                    /** @description The keywords a guess must contain, as whole words, separated by commas; letter case, accents, spacing, and punctuation don't matter. A guess more than 20 letters longer than its keywords is wrong, so listing many answers at once doesn't work. */
                     solutionKeyword: string;
                     /** @description The solution as shown once it is solved. */
                     solutionText: string;
@@ -4303,7 +4303,7 @@ export interface operations {
                     type?: components["schemas"]["PuzzleType"];
                     /** @description Markdown, for a text puzzle; the media file's path, for the others. */
                     text?: string;
-                    /** @description The keywords a guess must contain, separated by commas; letter case, spacing, and punctuation don't matter. */
+                    /** @description The keywords a guess must contain, as whole words, separated by commas; letter case, accents, spacing, and punctuation don't matter. A guess more than 20 letters longer than its keywords is wrong, so listing many answers at once doesn't work. */
                     solutionKeyword?: string;
                     /** @description The solution as shown once it is solved. */
                     solutionText?: string;
@@ -4485,7 +4485,7 @@ export interface operations {
                 "application/json": {
                     /** @description What to send. Required, unless sending a kept challenge again by its challengeId. */
                     message?: string;
-                    /** @description To set a challenge: the keywords a right answer contains, separated by commas. Letter case, accents, spacing, and punctuation don't matter, as for puzzle answers. The challenge is kept with the quest, so it can be sent again. */
+                    /** @description To set a challenge: the keywords a right answer contains, as whole words, separated by commas. They match as puzzle answers do: letter case, accents, spacing, and punctuation don't matter, and an answer more than 20 letters longer than its keywords is wrong. The challenge is kept with the quest, so it can be sent again. */
                     expectedResponse?: string;
                     /** @description What a right answer to the challenge shows the players, in the app or texted back, for them to show the venue's staff. */
                     responseConfirmation?: string;
@@ -6007,7 +6007,7 @@ export interface operations {
                 "application/json": {
                     /** @description What to send. Required, unless sending a kept challenge again by its challengeId. */
                     message?: string;
-                    /** @description To set a challenge: the keywords a right answer contains, separated by commas. Letter case, accents, spacing, and punctuation don't matter, as for puzzle answers. The challenge is kept with the quest, so it can be sent again. */
+                    /** @description To set a challenge: the keywords a right answer contains, as whole words, separated by commas. They match as puzzle answers do: letter case, accents, spacing, and punctuation don't matter, and an answer more than 20 letters longer than its keywords is wrong. The challenge is kept with the quest, so it can be sent again. */
                     expectedResponse?: string;
                     /** @description What a right answer to the challenge shows the players, in the app or texted back, for them to show the venue's staff. */
                     responseConfirmation?: string;
@@ -6564,7 +6564,7 @@ export interface operations {
                 "application/json": {
                     /** @description What to send. Required, unless sending a kept challenge again by its challengeId. */
                     message?: string;
-                    /** @description To set a challenge: the keywords a right answer contains, separated by commas. Letter case, accents, spacing, and punctuation don't matter, as for puzzle answers. The challenge is kept with the quest, so it can be sent again. */
+                    /** @description To set a challenge: the keywords a right answer contains, as whole words, separated by commas. They match as puzzle answers do: letter case, accents, spacing, and punctuation don't matter, and an answer more than 20 letters longer than its keywords is wrong. The challenge is kept with the quest, so it can be sent again. */
                     expectedResponse?: string;
                     /** @description What a right answer to the challenge shows the players, in the app or texted back, for them to show the venue's staff. */
                     responseConfirmation?: string;

@@ -31,7 +31,7 @@ const puzzleFields = {
   }),
   solutionKeyword: requiredText.meta({
     description:
-      "The keywords a guess must contain, separated by commas; letter case, spacing, and punctuation don't matter.",
+      "The keywords a guess must contain, as whole words, separated by commas; letter case, accents, spacing, and punctuation don't matter. A guess more than 20 letters longer than its keywords is wrong, so listing many answers at once doesn't work.",
   }),
   solutionText: requiredText.meta({
     description: "The solution as shown once it is solved.",
