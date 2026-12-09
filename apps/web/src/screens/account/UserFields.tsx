@@ -12,12 +12,13 @@ import { ROLES, type AccountFormValues } from "./accountForm";
 function SmsConsent() {
   return (
     <p id="more-info" className={styles.note}>
-      Checking this box gives The PuzzleQuest Game consent to send you mobile
-      text (SMS) messages. These messages will come from The PuzzleQuest Game
-      number (813-296-5411). The PuzzleQuest Game does not charge for these
-      services, but messaging and data rates from your mobile provider may
-      apply. You may opt out of receiving the messages at any time by replying
-      "STOP", or by unchecking this checkbox. See our{" "}
+      Checking this box gives Quest Offscreen by The PuzzleQuest Game consent to
+      send you mobile text (SMS) messages. These messages will come from the
+      Quest Offscreen by The PuzzleQuest Game number (813-296-5411). Quest
+      Offscreen by The PuzzleQuest Game does not charge for these services, but
+      messaging and data rates from your mobile provider may apply. You may opt
+      out of receiving the messages at any time by replying "STOP", or by
+      unchecking this checkbox. See our{" "}
       <a href="/policies/privacy.html">Privacy Policy</a> for full details.
     </p>
   );

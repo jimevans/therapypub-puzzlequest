@@ -18,9 +18,10 @@ export async function receiveTextMessage(
   req: { body: IncomingTextBody },
   res: Response
 ): Promise<void> {
-  const text = await MessagingService.respondToTextMessage(
+  const reply = await MessagingService.respondToTextMessage(
     req.body.From,
-    req.body.Body
+    req.body.Body,
+    req.body.OptOutType
   );
-  res.type("text/xml").send(text.data);
+  res.type("text/xml").send(reply);
 }
