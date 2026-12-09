@@ -101,12 +101,15 @@ describe.skipIf(!endpoint)("media kept in a bucket", () => {
     const response = await upload(Buffer.from("a picture"));
 
     expect(response.status).toBe(201);
-    expect(response.body).toEqual({ path: "/puzzleData/riddle.png" });
-    expect(await textOf(mediaStore, "riddle.png")).toBe("a picture");
+    // Named after the puzzle, with a random part no one can guess.
+    const { path } = response.body as { path: string };
+    expect(path).toMatch(/^\/puzzleData\/riddle-[0-9a-f]{12}\.png$/);
+    const name = path.slice("/puzzleData/".length);
+    expect(await textOf(mediaStore, name)).toBe("a picture");
 
-    const shown = await request(app).get("/puzzleData/riddle.png");
+    const shown = await request(app).get(path);
     expect(shown.status).toBe(302);
-    expect(shown.headers.location).toBe(`${publicUrl}/${prefix}/riddle.png`);
+    expect(shown.headers.location).toBe(`${publicUrl}/${prefix}/${name}`);
   });
 
   it("lets pages play media from the bucket", async () => {
@@ -119,12 +122,17 @@ describe.skipIf(!endpoint)("media kept in a bucket", () => {
   });
 
   it("keeps the puzzle's file when a replacement is too large", async () => {
-    expect((await upload(Buffer.from("a picture"))).status).toBe(201);
+    const first = await upload(Buffer.from("a picture"));
+    expect(first.status).toBe(201);
+    const name = (first.body as { path: string }).path.slice(
+      "/puzzleData/".length
+    );
 
     const response = await upload(Buffer.alloc(MAXIMUM_PUZZLE_MEDIA_BYTES + 1));
 
     expect(response.status).toBe(413);
-    expect(await textOf(mediaStore, "riddle.png")).toBe("a picture");
+    expect((await mediaStore.list()).map((file) => file.name)).toEqual([name]);
+    expect(await textOf(mediaStore, name)).toBe("a picture");
   }, 60000);
 
   it("prints an image puzzle's picture from the bucket", async () => {
