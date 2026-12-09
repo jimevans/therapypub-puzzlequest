@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-09
+
 ### Players
 
 - A new player gets their own copy of every template for new players when
