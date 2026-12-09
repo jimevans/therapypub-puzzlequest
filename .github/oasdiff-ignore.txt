@@ -1,3 +1,0 @@
-GET /quests/{questName}/staff-view removed the required property `entries/items/puzzles/items/activationCode` from the response with the `200` status
-GET /quests/{questName}/staff-view removed the required property `entries/items/puzzles/items/displayName` from the response with the `200` status
-GET /quests/{questName}/staff-view removed the required property `entries/items/puzzles/items/hintCount` from the response with the `200` status
