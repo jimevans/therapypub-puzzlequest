@@ -6,7 +6,7 @@
 // the app or by text message, whichever comes first.
 import mongoose, { Types } from "mongoose";
 import {
-  containsAllKeywords,
+  matchesAllKeywords,
   parseSolutionKeywords,
 } from "../domain/quest/solution.js";
 import { unexpectedErrorResult } from "../errors.js";
@@ -201,8 +201,9 @@ export async function recordMessage(
 
 /**
  * Checks an answer to the challenge an entry waits for, by the rule puzzle
- * answers follow: it must contain every keyword, whatever its letter case,
- * accents, spacing, and punctuation. A right answer finishes the challenge
+ * answers follow (see matchesAllKeywords): it must contain every keyword, as
+ * whole words, whatever its letter case, accents, spacing, and punctuation,
+ * and not be much longer than they are. A right answer finishes the challenge
  * for the whole entry.
  * @param questName the quest
  * @param entryId the entry
@@ -230,7 +231,7 @@ export async function answerChallenge(
   if (!challenge || challenge.answeredAt) {
     return { status: "success", statusCode: 200, data: { outcome: "none" } };
   }
-  if (!containsAllKeywords(answer, parseSolutionKeywords(challenge.answer))) {
+  if (!matchesAllKeywords(answer, parseSolutionKeywords(challenge.answer))) {
     return { status: "success", statusCode: 200, data: { outcome: "wrong" } };
   }
   const answeredAt = new Date();

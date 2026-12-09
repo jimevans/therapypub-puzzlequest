@@ -10,6 +10,12 @@ description at `/api/v1/openapi.json`.
 
 ### Players
 
+- Answers to puzzles and challenges match their keywords as whole words:
+  "start" no longer counts as "art", nor "bored" as "red". Spacing and
+  punctuation still don't matter, so "new york", "NewYork" and "New-York"
+  are all "New York".
+- An answer may be at most 20 letters longer than its keywords, so "I think
+  the answer is red" is right, but listing many answers at once isn't.
 - Texting STOP (or UNSUBSCRIBE, CANCEL, END, QUIT) turns off a player's
   texts, as unchecking the box on their profile does, and START turns them
   back on. These words are no longer taken as answers to a challenge; YES
@@ -23,6 +29,8 @@ description at `/api/v1/openapi.json`.
 
 ### Staff and administrators
 
+- Skipping the last stop of a paused quest ends the pause as it completes
+  the quest, so a finished quest no longer shows as paused.
 - Texting a quest's players no longer waits 5 seconds per player: Twilio
   queues the texts and sends them as fast as the carriers allow.
 - One text that can't be sent no longer stops the rest; the console says how

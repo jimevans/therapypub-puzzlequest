@@ -46,9 +46,11 @@ app shows the confirmation to every teammate live, and the console shows it
 to the puzzle master.
 
 **Answers match by keywords**, the rule puzzle answers use
-(`containsAllKeywords`): the expected answer is a comma-separated list of
-keywords, and an answer is right when it contains each of them, ignoring
-letter case, accents, spacing and punctuation. This applies to texted
+(`matchesAllKeywords`): the expected answer is a comma-separated list of
+keywords, and an answer is right when it contains each of them as whole
+words, ignoring letter case, accents, spacing and punctuation, and is at
+most 20 letters longer than they are (since 1.9.2), so listing many answers
+at once doesn't work. This applies to texted
 answers too, so the two channels can't disagree.
 
 **The confirmation is made to be shown.** A right answer in the app opens a

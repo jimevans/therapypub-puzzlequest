@@ -602,6 +602,22 @@ describe("skipPuzzle", () => {
     expect(result.state.pauses).toEqual(state.pauses);
   });
 
+  it("ends the pause when skipping completes a paused quest, which isn't paused once complete", () => {
+    const state = {
+      ...quest(QuestStatus.IN_PROGRESS, [
+        puzzle("first", QuestPuzzleStatus.COMPLETED),
+        puzzle("last", QuestPuzzleStatus.IN_PROGRESS),
+      ]),
+      pauses: [{ startTime: EARLIER }],
+    };
+
+    const result = expectSuccess(skipPuzzle(state, "last", NOW));
+
+    expect(result.state.status).toBe(QuestStatus.COMPLETED);
+    expect(result.state.pauses).toEqual([{ startTime: EARLIER, endTime: NOW }]);
+    expect(isPaused(result.state)).toBe(false);
+  });
+
   it.each([
     ["in a quest not started", notStarted, "first", "QUEST_NOT_STARTED"],
     ["in a completed quest", completed, "first", "QUEST_COMPLETED"],

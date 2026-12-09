@@ -18,7 +18,7 @@ export const sendTextBody = z
       }),
     expectedResponse: z.string().optional().meta({
       description:
-        "To set a challenge: the keywords a right answer contains, separated by commas. Letter case, accents, spacing, and punctuation don't matter, as for puzzle answers. The challenge is kept with the quest, so it can be sent again.",
+        "To set a challenge: the keywords a right answer contains, as whole words, separated by commas. They match as puzzle answers do: letter case, accents, spacing, and punctuation don't matter, and an answer more than 20 letters longer than its keywords is wrong. The challenge is kept with the quest, so it can be sent again.",
     }),
     responseConfirmation: z.string().optional().meta({
       description:
