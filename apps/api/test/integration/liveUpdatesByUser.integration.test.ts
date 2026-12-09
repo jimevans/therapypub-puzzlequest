@@ -14,7 +14,8 @@ import {
   it,
   vi,
 } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import WebSocket from "ws";
@@ -43,7 +44,7 @@ let sessions: Record<string, string> = {};
 let clients: WebSocket[] = [];
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   app = createApp();
   subscribeQuestEventHandlers();

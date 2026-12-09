@@ -4,7 +4,8 @@
 // who may use each route is in the authorization matrix.
 import type { Express } from "express";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { startSessions } from "../sessions.js";
@@ -29,7 +30,7 @@ let sessions: Record<string, string> = {};
 let unsubscribe: () => void = () => {};
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   await QuestModel.init();
   app = createApp();

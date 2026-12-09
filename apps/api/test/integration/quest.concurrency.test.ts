@@ -13,7 +13,8 @@ import {
   vi,
 } from "vitest";
 import { recordLogs } from "../logs.js";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import { assigneeIdsOf, entryIdOf, userIdsOf } from "../references.js";
 
@@ -28,7 +29,7 @@ const { TeamModel, UserModel } = await import("../../src/models/user.model.js");
 let mongoServer: MongoMemoryServer | undefined;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
 }, 120000);
 

@@ -1,6 +1,7 @@
 // Tests of paging through lists, as the v1 API's lists do.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose, { Schema, Types, model } from "mongoose";
 
 const { findPage, pageQuery, MAX_PAGE_SIZE } =
@@ -11,7 +12,7 @@ const ItemModel = model("PagingTestItem", new Schema({ n: Number }));
 let mongoServer: MongoMemoryServer | undefined;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
 }, 120000);
 

@@ -7,7 +7,8 @@ import {
   it,
   vi,
 } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 
 vi.mock("../../src/services/email.service.js", () => ({
@@ -26,7 +27,7 @@ const SessionService = await import("../../src/services/session.service.js");
 let mongoServer: MongoMemoryServer | undefined;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   await PasswordResetModel.syncIndexes();
 }, 120000);

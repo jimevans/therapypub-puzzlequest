@@ -1,7 +1,8 @@
 // Tests that records belong to an organization, ready for the site to host
 // several later, and that references by ID survive renames and deletions.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose, { Types } from "mongoose";
 import { startSessions } from "../sessions.js";
 
@@ -21,7 +22,7 @@ const UserService = await import("../../src/services/user.service.js");
 let mongoServer: MongoMemoryServer | undefined;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   await Promise.all(
     [UserModel, TeamModel, PuzzleModel, QuestModel].map((model) => model.init())

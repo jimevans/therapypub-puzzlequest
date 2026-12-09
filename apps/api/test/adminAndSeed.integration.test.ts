@@ -2,7 +2,8 @@
 // development database with sample data (scripts/seed.ts).
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "./database.js";
 import mongoose from "mongoose";
 import {
   afterAll,
@@ -29,7 +30,7 @@ let mongoServer: MongoMemoryServer;
 const environment = config.PQ_RUNTIME_ENVIRONMENT;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   config.PQ_MONGODB_URI = mongoServer.getUri("puzzlequest");
   await mongoose.connect(config.PQ_MONGODB_URI);
 }, 120000);

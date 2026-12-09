@@ -2,7 +2,8 @@
 // address must be able to use: asking for links is limited by account and,
 // generously, by address; failed resets by address, with successes free.
 import type { Express } from "express";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -21,7 +22,7 @@ let mongoServer: MongoMemoryServer | undefined;
 let app: Express;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   // Each test comes from its own network address, as production sees them
   // behind its proxy, so their counts don't mix.

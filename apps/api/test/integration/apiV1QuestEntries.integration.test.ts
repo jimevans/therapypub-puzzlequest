@@ -3,7 +3,8 @@
 // their own entry, and the puzzle master acts on one entrant or on them all.
 import type { Express } from "express";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { startSessions } from "../sessions.js";
@@ -22,7 +23,7 @@ let app: Express;
 let sessions: Record<string, string> = {};
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   app = createApp();
 }, 120000);

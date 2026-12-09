@@ -12,7 +12,8 @@ import {
   vi,
 } from "vitest";
 import { recordLogs } from "../logs.js";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { startSessions } from "../sessions.js";
@@ -32,7 +33,7 @@ let mongoServer: MongoMemoryServer | undefined;
 let app: Express;
 
 beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   await Promise.all([UserModel.init(), TeamModel.init()]);
   app = createApp();

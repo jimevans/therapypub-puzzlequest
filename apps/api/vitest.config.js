@@ -5,6 +5,9 @@ export default defineConfig({
     environment: "node",
     include: ["test/**/*.test.ts"],
     setupFiles: ["test/setup.ts"],
+    // A hook may wait for a test file's own database (see test/database.ts),
+    // which a busy machine can be slow to start and stop.
+    hookTimeout: 60_000,
     // Checks that the tests saw every documented success response.
     globalSetup: ["test/contractCoverage.ts"],
     // Settings the configuration module requires. Tests never read .env.

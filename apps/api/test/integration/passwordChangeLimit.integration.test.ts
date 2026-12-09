@@ -2,7 +2,8 @@
 // share a network address, and one player's mistakes mustn't lock out the others.
 import bcrypt from "bcrypt";
 import type { Express } from "express";
-import { MongoMemoryServer } from "mongodb-memory-server";
+import type { MongoMemoryServer } from "mongodb-memory-server";
+import { startTestDatabase } from "../database.js";
 import mongoose from "mongoose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -22,7 +23,7 @@ beforeAll(async () => {
   vi.mocked(bcrypt.compare).mockImplementation(
     (async (guess: string) => guess !== WRONG) as never
   );
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await startTestDatabase();
   await mongoose.connect(mongoServer.getUri());
   app = createApp();
   for (const userName of ["careless", "careful", "changer"]) {
