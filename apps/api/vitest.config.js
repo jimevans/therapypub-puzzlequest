@@ -8,8 +8,9 @@ export default defineConfig({
     // A hook may wait for a test file's own database (see test/database.ts),
     // which a busy machine can be slow to start and stop.
     hookTimeout: 60_000,
-    // Checks that the tests saw every documented success response.
-    globalSetup: ["test/contractCoverage.ts"],
+    // Fetches the test files' MongoDB once, before they start; and checks
+    // that the tests saw every documented success response.
+    globalSetup: ["test/databaseBinary.ts", "test/contractCoverage.ts"],
     // Settings the configuration module requires. Tests never read .env.
     env: {
       PQ_MONGODB_URI: "mongodb://127.0.0.1:27017/puzzlequest_test",
