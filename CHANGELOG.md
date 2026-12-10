@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.9.2 — 2026-12-09
+
 ### Players
 
 - Reading a scanned QR code on the server no longer holds up everyone

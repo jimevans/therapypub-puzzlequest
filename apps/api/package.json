@@ -1,6 +1,6 @@
 {
   "name": "@questoffscreen/api",
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "The Quest Offscreen server: the v1 API and the server-rendered pages",
   "private": true,
   "type": "module",
