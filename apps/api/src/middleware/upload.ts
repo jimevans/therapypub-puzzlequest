@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { PassThrough } from "node:stream";
 import type { Request, RequestHandler } from "express";
 import multer from "multer";
@@ -7,13 +8,17 @@ import {
   mediaStore,
 } from "../media/index.js";
 import { getErrorMessage, toError } from "../errors.js";
+import { MAXIMUM_SCAN_PIXELS } from "./qrCodeReader.js";
 import { Problems, type ProblemType } from "../api/problems.js";
 
 /** The largest puzzle media file that can be uploaded, in bytes. */
 export const MAXIMUM_PUZZLE_MEDIA_BYTES = 100 * 1024 * 1024;
 
-/** The largest scanned image accepted for puzzle activation, in bytes. */
-export const MAXIMUM_ACTIVATION_IMAGE_BYTES = 20 * 1024 * 1024;
+/**
+ * The largest scanned image accepted for puzzle activation, in bytes: the
+ * most pixels a frame may have, four bytes each.
+ */
+export const MAXIMUM_ACTIVATION_IMAGE_BYTES = MAXIMUM_SCAN_PIXELS * 4;
 
 /**
  * File extensions accepted for puzzle media. Each determines the content type
@@ -88,6 +93,19 @@ export function getPuzzleMediaFileName(
     );
   }
   return fileName;
+}
+
+/**
+ * Makes a media file's name impossible to guess, by adding a random part
+ * before its extension: riddle.png becomes riddle-1a2b3c4d5e6f.png. Anyone
+ * can read a media file by its name, so a player who could guess the name of
+ * a stop's file could see it before reaching the stop.
+ * @param fileName the name, such as from getPuzzleMediaFileName
+ * @returns the name with a random part
+ */
+export function unguessable(fileName: string): string {
+  const dot = fileName.lastIndexOf(".");
+  return `${fileName.slice(0, dot)}-${randomBytes(6).toString("hex")}${fileName.slice(dot)}`;
 }
 
 /**
@@ -170,13 +188,16 @@ export function mediaStorage(
 
 /**
  * Stores a puzzle media file sent in the "binary" field in the media store,
- * named after the puzzle. The "puzzleName" and "fileExtension" fields must
- * come before the file; they are checked before anything is written.
+ * named after the puzzle, with a random part (see unguessable). The
+ * "puzzleName" and "fileExtension" fields must come before the file; they
+ * are checked before anything is written.
  */
 export const uploadPuzzleMedia = reportUploadErrors(
   multer({
     storage: mediaStorage(mediaStore, (req) =>
-      getPuzzleMediaFileName(req.body.puzzleName, req.body.fileExtension)
+      unguessable(
+        getPuzzleMediaFileName(req.body.puzzleName, req.body.fileExtension)
+      )
     ),
     limits: { fileSize: MAXIMUM_PUZZLE_MEDIA_BYTES, files: 1 },
     fileFilter: (req, file, cb) => {

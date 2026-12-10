@@ -442,7 +442,7 @@ export interface paths {
         put?: never;
         /**
          * Upload a puzzle's media file
-         * @description Stores an image, audio, or video file for a puzzle, named after the puzzle, replacing any file of the same name. Give the returned path as the puzzle's text.
+         * @description Stores an image, audio, or video file for a puzzle, named after the puzzle with a random part, so no one can guess its address before the puzzle shows it. Give the returned path as the puzzle's text; the puzzle's old file is removed then.
          */
         post: operations["uploadPuzzleMedia"];
         delete?: never;
@@ -7024,7 +7024,7 @@ export interface operations {
                     height: number;
                     /**
                      * Format: binary
-                     * @description The frame's raw RGBA pixels, four bytes each, at most 20 MB.
+                     * @description The frame's raw RGBA pixels, four bytes each: at most 921600 pixels (1280 by 720, either way up), 3686400 bytes. A bigger frame is refused as too large; a frame of that size is plenty to read a QR code from.
                      */
                     image: string;
                     /** @description The client's live-update connection, which isn't sent the update about this action: the client shows the result itself. */

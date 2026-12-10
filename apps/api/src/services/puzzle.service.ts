@@ -3,6 +3,8 @@ import { QuestModel } from "../models/quest.model.js";
 import type { ServiceResult } from "../types.js";
 import { type Page, type PageQuery, findPage } from "../api/paging.js";
 import { isDuplicateKeyError, unexpectedErrorResult } from "../errors.js";
+import { log } from "../logger.js";
+import { mediaNameOf, mediaStore } from "../media/index.js";
 
 /**
  * The result of a puzzle service operation; data is a Puzzle unless the
@@ -176,7 +178,10 @@ export async function getPuzzleByPuzzleName(
 export async function deletePuzzle(
   name: string
 ): Promise<PuzzleResult<undefined>> {
-  const puzzle = await PuzzleModel.findOne({ name: name }, { _id: 1 }).lean();
+  const puzzle = await PuzzleModel.findOne(
+    { name: name },
+    { _id: 1, text: 1 }
+  ).lean();
   if (puzzle === null) {
     return {
       status: "error",
@@ -200,7 +205,31 @@ export async function deletePuzzle(
     };
   }
   await PuzzleModel.deleteOne({ _id: puzzle._id });
+  await removeUnusedMedia(puzzle.text);
   return { status: "success", statusCode: 200 };
+}
+
+/**
+ * Removes a media file a puzzle no longer shows, after its puzzle changed to
+ * another or was deleted, unless another puzzle still shows it. Each upload
+ * gets a new name, so a replaced file would otherwise stay forever. A file
+ * that can't be removed is logged, not reported: the puzzle has changed.
+ * @param text the puzzle's old text, which is a media file's path for a
+ *  media puzzle
+ */
+async function removeUnusedMedia(text: string | undefined): Promise<void> {
+  const name = text === undefined ? undefined : mediaNameOf(text);
+  if (name === undefined || (await PuzzleModel.exists({ text }))) {
+    return;
+  }
+  try {
+    await mediaStore.remove(name);
+  } catch (err) {
+    log().error(
+      { event: "media-not-removed", err },
+      "couldn't remove a media file no puzzle shows"
+    );
+  }
 }
 
 /**
@@ -266,6 +295,7 @@ export async function updatePuzzle(
       message: `No puzzle with puzzle name ${name} found`,
     };
   }
+  const previousText = foundPuzzle.text;
   foundPuzzle.displayName = puzzleData.displayName || foundPuzzle.displayName;
   foundPuzzle.type = puzzleData.type || foundPuzzle.type;
   foundPuzzle.text = puzzleData.text || foundPuzzle.text;
@@ -275,6 +305,9 @@ export async function updatePuzzle(
     puzzleData.solutionDisplayText || foundPuzzle.solutionDisplayText;
   foundPuzzle.set("hints", puzzleData.hints || foundPuzzle.hints);
   await foundPuzzle.save();
+  if (foundPuzzle.text !== previousText) {
+    await removeUnusedMedia(previousText);
+  }
   return { status: "success", statusCode: 200 };
 }
 

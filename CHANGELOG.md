@@ -10,6 +10,10 @@ description at `/api/v1/openapi.json`.
 
 ### Players
 
+- Reading a scanned QR code on the server no longer holds up everyone
+  else's requests while it works, and frames bigger than 1280 by 720 pixels
+  are refused. The website and apps read QR codes themselves, so players
+  won't notice.
 - Changing your own email address needs your current password, so someone
   using a phone or computer you left signed in can't move your account to
   their address. The old address is emailed when it changes.
@@ -35,6 +39,10 @@ description at `/api/v1/openapi.json`.
 
 ### Staff and administrators
 
+- A puzzle's uploaded image, audio or video file gets a name with a random
+  part, so players can't guess its address and see a stop's file before
+  reaching it. A puzzle's old file is removed once the puzzle shows a new
+  one, or when the puzzle is deleted, unless another puzzle shows it.
 - Skipping the last stop of a paused quest ends the pause as it completes
   the quest, so a finished quest no longer shows as paused.
 - Texting a quest's players no longer waits 5 seconds per player: Twilio

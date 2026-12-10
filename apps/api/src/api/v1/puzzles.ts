@@ -187,7 +187,7 @@ export const puzzleRoutes = [
     operationId: "uploadPuzzleMedia",
     summary: "Upload a puzzle's media file",
     description:
-      "Stores an image, audio, or video file for a puzzle, named after the puzzle, replacing any file of the same name. Give the returned path as the puzzle's text.",
+      "Stores an image, audio, or video file for a puzzle, named after the puzzle with a random part, so no one can guess its address before the puzzle shows it. Give the returned path as the puzzle's text; the puzzle's old file is removed then.",
     tags: ["Puzzles"],
     access: "admin",
     // Checked after authorization, so a refused request stores nothing.
