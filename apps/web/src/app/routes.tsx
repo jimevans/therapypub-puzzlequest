@@ -19,6 +19,7 @@ import {
 import { PageShell } from "../ui/PageShell";
 import { isAdminPath } from "./adminPaths";
 import { ErrorPage } from "./ErrorPage";
+import { UserFrame } from "./UserFrame";
 
 /**
  * The React app's pages. Each loads separately, so nobody downloads a screen
@@ -119,6 +120,26 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
           }),
         },
         {
+          path: "/login",
+          lazy: async () => ({
+            Component: (await import("../screens/signIn/SignIn")).SignIn,
+          }),
+        },
+      ],
+    },
+    // A user's pages, which administrators reach from the users list: in the
+    // frame of their screens for them, and the usual one for anyone else.
+    {
+      element: (
+        <UserFrame>
+          <Outlet />
+          <ScrollRestoration />
+        </UserFrame>
+      ),
+      hydrateFallbackElement: <PageShell />,
+      errorElement: <ErrorPage />,
+      children: [
+        {
           path: "/user/register",
           lazy: async () => ({
             Component: (await import("../screens/account/SignUp")).SignUp,
@@ -135,12 +156,6 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
           lazy: async () => ({
             Component: (await import("../screens/account/EditProfile"))
               .EditProfile,
-          }),
-        },
-        {
-          path: "/login",
-          lazy: async () => ({
-            Component: (await import("../screens/signIn/SignIn")).SignIn,
           }),
         },
       ],

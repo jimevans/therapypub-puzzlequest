@@ -8,6 +8,11 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Administrators
+
+- A user's page, editing it, and making a new user have the administrators'
+  bar across the top, back to the lists, as quests, puzzles and teams do.
+
 ## 1.10.0 — 2026-12-12
 
 ### Players
