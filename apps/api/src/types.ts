@@ -57,7 +57,8 @@ export type ServiceErrorReason =
   | "wrong-activation-code"
   | "wrong-answer"
   | "no-recipients"
-  | "messaging-failed";
+  | "messaging-failed"
+  | "too-many-requests";
 
 /**
  * An Express request whose route provides the named parameters, each a single

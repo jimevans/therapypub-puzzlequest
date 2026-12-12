@@ -104,7 +104,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up, or create a user
-         * @description Anyone may sign up, as a player; sign-ups from one network address are limited. An administrator creating a user may also choose its role, and isn't limited. A verification email is sent to the address. A new player gets a copy of every template for new players.
+         * @description Anyone may sign up, as a player. Sign-ups are limited, from one network address and from all of them together, and an account that stays unused is removed (see the User schema's keep). An administrator creating a user may also choose its role, isn't limited, and makes an account that's kept. A verification email is sent to the address, unless the day's verification emails have run out. A new player gets a copy of every template for new players.
          */
         post: operations["createUser"];
         delete?: never;
@@ -133,7 +133,7 @@ export interface paths {
         head?: never;
         /**
          * Change a user
-         * @description Changes the fields given. Changing your own email address needs your current password. A new email address must be verified again: a verification email is sent to it, and a notice to the old one. Only an administrator may change a role, which signs the user out everywhere.
+         * @description Changes the fields given. Changing your own email address needs your current password. A new email address must be verified again: a verification email is sent to it, and a notice to the old one. Only an administrator may change a role, which signs the user out everywhere, or whether the account is kept.
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -1357,6 +1357,8 @@ export interface components {
             /** @description True if the user accepts text messages. */
             sms: boolean;
             role: components["schemas"]["Role"];
+            /** @description True if the account is never removed as unused. A player's account is removed once it's unused: its email address never verified after some days, in no team, in no quest but its own unplayed copies of templates, and having done nothing in a quest. Making an account as an administrator, or verifying its address, sets it. Only for administrators. */
+            keep?: boolean;
             /** @description The teams the user is a member of; only when getting one user. */
             teams?: components["schemas"]["TeamSummary"][];
         };
@@ -2708,6 +2710,8 @@ export interface operations {
                     currentPassword?: string;
                     /** @description Only an administrator may change it, which signs the user out everywhere. */
                     role?: components["schemas"]["Role"];
+                    /** @description True to never remove the account as unused. Only an administrator may change it. */
+                    keep?: boolean;
                 };
             };
         };

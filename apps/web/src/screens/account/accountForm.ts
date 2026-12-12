@@ -12,6 +12,8 @@ export interface AccountFormValues {
   /** Editing only: the user's password, to change their own email address. */
   currentPassword?: string;
   role: Schemas["Role"];
+  /** Editing only, by an administrator: never remove the account as unused. */
+  keep?: boolean;
 }
 
 /** The roles an administrator can choose. */

@@ -41,6 +41,8 @@ export interface UserDefinition {
   authorizationLevelDescription?: string;
   /** When the user verified their email address, if they have. */
   emailVerifiedAt?: Date | null;
+  /** True if the account is never removed as unused. */
+  keep?: boolean | null;
 }
 
 /**
@@ -119,6 +121,9 @@ export class User {
   /** True if the user has verified their email address. */
   emailVerified: boolean;
 
+  /** True if the account is never removed as unused. */
+  keep: boolean;
+
   /** The teams the user belongs to, once loaded by getTeams. */
   teams?: UserTeam[];
 
@@ -138,6 +143,7 @@ export class User {
     this.authorizationLevelDescription =
       userDefinition.authorizationLevelDescription;
     this.emailVerified = Boolean(userDefinition.emailVerifiedAt);
+    this.keep = userDefinition.keep ?? false;
   }
 
   /**
@@ -218,6 +224,7 @@ export class User {
    */
   toJSON(): Omit<UserDefinition, "password" | "emailVerifiedAt"> & {
     emailVerified: boolean;
+    keep: boolean;
     teams?: UserTeam[];
   } {
     return {
@@ -229,6 +236,7 @@ export class User {
       authorizationLevel: this.authorizationLevel,
       authorizationLevelDescription: this.authorizationLevelDescription,
       emailVerified: this.emailVerified,
+      keep: this.keep,
       teams: this.teams,
     };
   }
@@ -430,6 +438,8 @@ export async function createUser(user: User): Promise<UserResult<undefined>> {
     phone: user.phone || "",
     sms: user.allowSmsMessages || false,
     authorizationLevel: authLevel,
+    // An account an administrator makes is meant to be there.
+    ...(user.keep ? { keep: true } : {}),
   };
   try {
     const newUser = new UserModel(userData);
@@ -512,6 +522,9 @@ export async function updateUser(
       : userData.allowSmsMessages;
   foundUser.authorizationLevel =
     userData.authorizationLevel ?? foundUser.authorizationLevel;
+  if (userData.keep !== undefined && userData.keep !== null) {
+    foundUser.keep = userData.keep;
+  }
   // A new password, or a change to what the user may do, signs them out
   // everywhere, so no session goes on with the old password or permissions.
   const endSessions =

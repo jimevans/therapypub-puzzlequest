@@ -46,9 +46,10 @@ const patchUserBody = updateUserBody.omit({ password: true });
 /**
  * Gets a user, with their teams, as the API shows them.
  * @param userName the user's name
+ * @param forAdmin true if an administrator asked
  * @returns the user, or the service's error result
  */
-async function getUserResource(userName: string) {
+async function getUserResource(userName: string, forAdmin: boolean) {
   const result = await UserService.getUserByUserName(userName, true);
   if (result.status === "error") {
     return result;
@@ -56,7 +57,7 @@ async function getUserResource(userName: string) {
   const user = result.data;
   return {
     status: "success" as const,
-    data: toUserResource(user, await user.getTeams()),
+    data: toUserResource(user, await user.getTeams(), forAdmin),
   };
 }
 
@@ -75,7 +76,7 @@ export const userRoutes = [
     async handle(req, res) {
       const page = await UserService.listUsersPage(req.query);
       res.json({
-        items: page.items.map((user) => toUserResource(user)),
+        items: page.items.map((user) => toUserResource(user, undefined, true)),
         next: page.next,
       });
     },
@@ -86,10 +87,10 @@ export const userRoutes = [
     operationId: "createUser",
     summary: "Sign up, or create a user",
     description:
-      "Anyone may sign up, as a player; sign-ups from one network address are limited. An administrator creating a user may also choose its role, and isn't limited. A verification email is sent to the address. A new player gets a copy of every template for new players.",
+      "Anyone may sign up, as a player. Sign-ups are limited, from one network address and from all of them together, and an account that stays unused is removed (see the User schema's keep). An administrator creating a user may also choose its role, isn't limited, and makes an account that's kept. A verification email is sent to the address, unless the day's verification emails have run out. A new player gets a copy of every template for new players.",
     tags: ["Users"],
     access: "public",
-    before: [RateLimiter.signUpRateLimiter],
+    before: [RateLimiter.signUpRateLimiter, RateLimiter.signUpTotalRateLimiter],
     request: { body: createUserBody },
     responses: {
       201: {
@@ -119,6 +120,7 @@ export const userRoutes = [
         new UserService.User({
           ...definition,
           authorizationLevel: toAuthorizationLevel(role ?? "player"),
+          keep: isAdmin,
         })
       );
       if (created.status === "error") {
@@ -130,7 +132,7 @@ export const userRoutes = [
       if ((role ?? "player") === "player") {
         await QuestService.giveNewPlayerTemplates(userName);
       }
-      const user = await getUserResource(userName);
+      const user = await getUserResource(userName, isAdmin);
       if (user.status === "error") {
         sendServiceProblem(res, user);
         return;
@@ -149,7 +151,10 @@ export const userRoutes = [
     responses: { 200: { description: "The user.", body: userSchema } },
     problems: [Problems.notFound],
     async handle(req, res) {
-      const user = await getUserResource(req.params.userName);
+      const user = await getUserResource(
+        req.params.userName,
+        UserService.requireLoggedInUser(req.user).isAdmin()
+      );
       if (user.status === "error") {
         sendServiceProblem(res, user);
         return;
@@ -229,7 +234,7 @@ export const userRoutes = [
     operationId: "updateUser",
     summary: "Change a user",
     description:
-      "Changes the fields given. Changing your own email address needs your current password. A new email address must be verified again: a verification email is sent to it, and a notice to the old one. Only an administrator may change a role, which signs the user out everywhere.",
+      "Changes the fields given. Changing your own email address needs your current password. A new email address must be verified again: a verification email is sent to it, and a notice to the old one. Only an administrator may change a role, which signs the user out everywhere, or whether the account is kept.",
     tags: ["Users"],
     access: "selfOrAdmin",
     before: [RateLimiter.emailChangeRateLimiter],
@@ -242,7 +247,7 @@ export const userRoutes = [
       Problems.tooManyRequests,
     ],
     async handle(req, res) {
-      const { sms, role, currentPassword, ...changes } = req.body;
+      const { sms, role, keep, currentPassword, ...changes } = req.body;
       const signedIn = UserService.requireLoggedInUser(req.user);
       const isAdmin = signedIn.isAdmin();
       if (role !== undefined && !isAdmin) {
@@ -253,6 +258,14 @@ export const userRoutes = [
         );
         return;
       }
+      if (keep !== undefined && !isAdmin) {
+        sendProblem(
+          res,
+          Problems.forbidden,
+          "Only an administrator can change whether an account is kept"
+        );
+        return;
+      }
       const updated = await UserService.updateUser(
         req.params.userName,
         {
@@ -260,6 +273,7 @@ export const userRoutes = [
           allowSmsMessages: sms,
           authorizationLevel:
             role !== undefined ? toAuthorizationLevel(role) : undefined,
+          keep,
         },
         {
           emailChangeNeedsPassword: signedIn.isCurrentUser(req.params.userName),
@@ -270,7 +284,7 @@ export const userRoutes = [
         sendServiceProblem(res, updated);
         return;
       }
-      const user = await getUserResource(req.params.userName);
+      const user = await getUserResource(req.params.userName, isAdmin);
       if (user.status === "error") {
         sendServiceProblem(res, user);
         return;

@@ -12,6 +12,7 @@ import { logger } from "./logger.js";
 import { mediaStore } from "./media/index.js";
 import { ensureDefaultOrganization } from "./models/organization.model.js";
 import { pushPlatforms } from "./services/push.service.js";
+import { scheduleUnusedAccountRemoval } from "./services/unusedAccounts.service.js";
 import * as WebSocketService from "./services/websocket.service.js";
 import { createShutdown } from "./shutdown.js";
 import { isRelease, runningCommit, serverVersion } from "./version.js";
@@ -35,6 +36,9 @@ logger.info(
     commit: runningCommit(),
     pushNotifications: pushPlatforms(),
     media: mediaStore.location,
+    removeUnusedAccounts: config.PQ_REMOVE_UNUSED_ACCOUNTS
+      ? `after ${config.PQ_UNUSED_ACCOUNT_DAYS} days`
+      : false,
   },
   "starting"
 );
@@ -72,8 +76,12 @@ const shutdown = createShutdown({
   log: logger,
   exit: (code) => process.exit(code),
 });
+const stopRemovingUnusedAccounts = scheduleUnusedAccountRemoval();
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
-  process.on(signal, () => void shutdown(signal));
+  process.on(signal, () => {
+    stopRemovingUnusedAccounts();
+    void shutdown(signal);
+  });
 }
 
 server.listen(config.PQ_PORT, () => {

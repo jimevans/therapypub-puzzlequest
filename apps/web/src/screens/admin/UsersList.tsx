@@ -52,6 +52,7 @@ export function UsersList() {
               <th>User name</th>
               <th>Display name</th>
               <th className={styles.secondary}>Email</th>
+              <th className={styles.secondary}>Kept</th>
               <th aria-label="Actions" />
             </tr>
           </thead>
@@ -65,6 +66,7 @@ export function UsersList() {
                 </td>
                 <td>{user.displayName}</td>
                 <td className={styles.secondary}>{user.email}</td>
+                <td className={styles.secondary}>{user.keep ? "Yes" : "No"}</td>
                 <td className={styles.rowActions}>
                   {/* Not yourself: it could leave nobody able to administer
                       the site. */}

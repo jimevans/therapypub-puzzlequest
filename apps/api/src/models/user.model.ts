@@ -70,6 +70,16 @@ const userSchema = new Schema({
   emailVerifiedAt: {
     type: Date,
   },
+  /**
+   * True if the account is never removed as unused (see
+   * unusedAccounts.service.ts), as an account made for an app store's
+   * reviewers must stay. Set when an administrator makes the account and
+   * when its email address is verified; an administrator can change it.
+   * Unset, as on accounts made before 1.10.0, means false.
+   */
+  keep: {
+    type: Boolean,
+  },
 });
 
 userSchema.virtual("authorizationLevelDescription").get(function () {

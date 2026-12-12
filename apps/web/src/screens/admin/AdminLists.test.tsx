@@ -436,6 +436,22 @@ describe("the users list", () => {
     );
   });
 
+  it("says which accounts are kept", async () => {
+    apiLists({ "/users": [{ ...PLAYER, keep: true }, BOSS] });
+    show(<UsersList />);
+
+    const row = (userName: string) =>
+      within(
+        screen
+          .getAllByRole("row")
+          .find((row) => row.getAttribute("data-user-name") === userName)!
+      );
+    await screen.findByRole("link", { name: "player" });
+    expect(screen.getByRole("columnheader", { name: "Kept" })).toBeVisible();
+    expect(row("player").getByText("Yes")).toBeVisible();
+    expect(row(BOSS.userName).getByText("No")).toBeVisible();
+  });
+
   it("says what deleting someone means for their quests", async () => {
     apiLists({ "/users": [PLAYER] });
     show(<UsersList />);

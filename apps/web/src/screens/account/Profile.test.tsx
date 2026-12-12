@@ -303,6 +303,7 @@ describe("a profile", () => {
 
     await screen.findByRole("heading", { name: "The Player", level: 1 });
     expect(screen.queryByText("Role")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kept")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Send password reset email" })
     ).not.toBeInTheDocument();
@@ -334,6 +335,24 @@ describe("a profile", () => {
         params: { path: { userName: "player" } },
       }
     );
+  });
+
+  it("shows an administrator whether the account is kept", async () => {
+    apiKnows(ADMIN, { ...PLAYER, keep: true });
+    show("/user/player");
+
+    expect(
+      await screen.findByText("Yes: never removed as unused")
+    ).toBeVisible();
+  });
+
+  it("shows an administrator an account that isn't kept", async () => {
+    apiKnows(ADMIN, { ...PLAYER, keep: false });
+    show("/user/player");
+
+    expect(
+      await screen.findByText("No: removed if it stays unused")
+    ).toBeVisible();
   });
 
   it("says when there's no such user", async () => {
@@ -649,6 +668,36 @@ describe("editing a profile", () => {
         body: expect.objectContaining({ role: "admin" }),
       })
     );
+  });
+
+  it("lets an administrator keep an account", async () => {
+    apiKnows(ADMIN, { ...PLAYER, keep: false });
+    const patch = vi.spyOn(api, "PATCH").mockResolvedValue(ok(PLAYER) as never);
+    show("/user/player/edit");
+
+    const keep = await screen.findByRole("checkbox", {
+      name: "Keep this account: never remove it as unused",
+    });
+    expect(keep).not.toBeChecked();
+    await userEvent.click(keep);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("/users/{userName}", {
+        params: { path: { userName: "player" } },
+        body: expect.objectContaining({ keep: true }),
+      })
+    );
+  });
+
+  it("doesn't offer a player keeping their account", async () => {
+    apiKnows(PLAYER);
+    show("/user/player/edit");
+
+    await screen.findByLabelText("Display name");
+    expect(
+      screen.queryByRole("checkbox", { name: /Keep this account/ })
+    ).not.toBeInTheDocument();
   });
 
   it("shows the server's complaint beside the field", async () => {
