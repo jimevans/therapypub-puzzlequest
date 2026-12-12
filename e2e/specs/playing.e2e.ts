@@ -59,6 +59,8 @@ describe("playing a quest", () => {
     await api("POST", "/quests", admin, {
       questName,
       displayName: "The Quest",
+      // Its players start it by calling the quest number.
+      startedBy: "phone",
       entrants: [{ kind: "team", name: teamName }],
       puzzles: [
         { puzzleName: riddle, activationCode: "riddle-code" },
