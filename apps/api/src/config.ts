@@ -161,6 +161,28 @@ const configSchema = z
         .default("info")
     ),
 
+    // Sign-ups an hour from every network address together, besides each
+    // address's own limit, so a script using many addresses can't make
+    // accounts without end. Administrators creating users don't count.
+    PQ_SIGN_UPS_PER_HOUR: setting(z.coerce.number().int().min(1).default(200)),
+    // Verification emails a day, kept below what the email service allows
+    // so a flood of sign-ups can't use it all and stop other emails, such
+    // as password reset links.
+    PQ_VERIFICATION_EMAILS_PER_DAY: setting(
+      z.coerce.number().int().min(1).default(80)
+    ),
+    // "true" removes unused accounts once a day: a player's account whose
+    // email address was never verified, after PQ_UNUSED_ACCOUNT_DAYS, if it
+    // isn't kept, in no team or quest but its own unplayed template copies,
+    // and has done nothing in a quest. See the README's "Unused accounts".
+    PQ_REMOVE_UNUSED_ACCOUNTS: setting(
+      z
+        .enum(["true", "false"], { error: 'must be "true" or "false"' })
+        .default("false")
+        .transform((value) => value === "true")
+    ),
+    PQ_UNUSED_ACCOUNT_DAYS: setting(z.coerce.number().int().min(1).default(7)),
+
     PQ_SMTP_HOST: setting(z.string().optional()),
     PQ_SMTP_PORT: setting(
       z.coerce.number().int().min(1).max(65535).default(587)

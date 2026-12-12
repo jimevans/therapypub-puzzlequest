@@ -87,6 +87,10 @@ export const userSchema = z
       .boolean()
       .meta({ description: "True if the user accepts text messages." }),
     role: roleSchema,
+    keep: z.boolean().optional().meta({
+      description:
+        "True if the account is never removed as unused. A player's account is removed once it's unused: its email address never verified after some days, in no team, in no quest but its own unplayed copies of templates, and having done nothing in a quest. Making an account as an administrator, or verifying its address, sets it. Only for administrators.",
+    }),
     teams: z.array(teamSummarySchema).optional().meta({
       description:
         "The teams the user is a member of; only when getting one user.",
@@ -99,11 +103,14 @@ export type UserResource = z.infer<typeof userSchema>;
  * Makes the resource for a user.
  * @param user the user, as stored or as the session shows them
  * @param teams the user's teams, to include them
+ * @param forAdmin true if an administrator asked, who also sees whether
+ *  the account is kept
  * @returns the resource
  */
 export function toUserResource(
   user: UserService.User | UserService.SessionUser,
-  teams?: { teamName: string; displayName: string }[]
+  teams?: { teamName: string; displayName: string }[],
+  forAdmin = false
 ): UserResource {
   return {
     // A user loaded from the database always has an ID.
@@ -115,6 +122,7 @@ export function toUserResource(
     phone: user.phone,
     sms: "sms" in user ? user.sms : user.allowSmsMessages,
     role: toRole(user.authorizationLevel),
+    ...(forAdmin && "keep" in user ? { keep: user.keep } : {}),
     ...(teams
       ? {
           teams: teams.map(({ teamName, displayName }) => ({

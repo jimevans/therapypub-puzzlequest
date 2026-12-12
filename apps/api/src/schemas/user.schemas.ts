@@ -60,6 +60,10 @@ export const updateUserBody = z.object({
     description:
       "Only an administrator may change it, which signs the user out everywhere.",
   }),
+  keep: z.boolean().optional().meta({
+    description:
+      "True to never remove the account as unused. Only an administrator may change it.",
+  }),
 });
 export type UpdateUserBody = z.infer<typeof updateUserBody>;
 

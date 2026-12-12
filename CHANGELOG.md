@@ -8,6 +8,38 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Players
+
+- A player's account that's never used is removed, if the site has turned
+  this on: one whose email address isn't verified 7 days after signing up,
+  in no team, in no quest but its own copies of templates, and having done
+  nothing in a quest. Verifying your address keeps your account for good.
+- Sign-ups are limited from every network address together, as well as
+  from each: 200 an hour unless the site sets another number.
+- Verification emails are limited to 80 a day unless the site sets another
+  number, so that a flood of sign-ups can't use up the email service and
+  stop password reset links. Signing up still works when they run out, and
+  the email can be sent again the next day.
+
+### Administrators
+
+- A user's page says whether the account is kept, never to be removed as
+  unused, and the users list has a Kept column. **Keep this account** on the
+  edit page changes it. Accounts administrators make are kept, and so are
+  those whose email address has been verified.
+- `remove-unused-accounts --preview` lists the unused accounts, and why;
+  without `--preview`, it removes them. With `PQ_REMOVE_UNUSED_ACCOUNTS=true`,
+  the server does it once a day. See the README's "Unused accounts".
+- Reaching the limit on sign-ups or on verification emails is logged as a
+  warning.
+
+### The API
+
+- API version 1.6.0: a user has `keep`, shown only to administrators, who
+  can change it with `PATCH /users/{userName}`. A sign-up can be refused
+  with `/problems/too-many-requests` when too many people are signing up,
+  and asking for a verification email when the day's have run out.
+
 ## 1.9.2 — 2026-12-09
 
 ### Players

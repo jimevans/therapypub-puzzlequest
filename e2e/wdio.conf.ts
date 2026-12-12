@@ -189,6 +189,11 @@ export const config: WebdriverIO.Config = {
         PQ_PORT: new URL(BASE_URL).port,
         PQ_BASE_URL: BASE_URL,
         PQ_TWILIO_AUTH_TOKEN: TWILIO_AUTH_TOKEN,
+        // One server serves every spec, so its daily and hourly limits must
+        // outlast them all, however many accounts they make; the server's
+        // own tests check the limits.
+        PQ_SIGN_UPS_PER_HOUR: "100000",
+        PQ_VERIFICATION_EMAILS_PER_DAY: "100000",
       },
     });
     closeSync(log);

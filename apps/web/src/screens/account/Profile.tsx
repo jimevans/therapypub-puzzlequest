@@ -98,6 +98,12 @@ export function Profile() {
           <>
             <dt>Role</dt>
             <dd>{role?.label ?? details.role}</dd>
+            <dt>Kept</dt>
+            <dd>
+              {details.keep
+                ? "Yes: never removed as unused"
+                : "No: removed if it stays unused"}
+            </dd>
           </>
         )}
       </dl>

@@ -350,6 +350,45 @@ docker compose run --rm --no-deps app node apps/api/dist/admin/cli.js promote US
 It signs that user out, so their next sign-in has the new role. After that,
 administrators can make others administrators by editing their profiles.
 
+### Unused accounts
+
+Anyone may sign up, so a script could make accounts by the thousand. Sign-ups
+are limited: 20 an hour from one network address, and `PQ_SIGN_UPS_PER_HOUR`
+(200 unless set) from all of them together. So are verification emails, to
+`PQ_VERIFICATION_EMAILS_PER_DAY` (80 unless set), kept below what the email
+service allows, so that a flood of sign-ups can't stop other emails, such as
+password reset links. Reaching either limit is logged as a warning
+(`sign-ups-limited`, `verification-emails-limited`).
+
+Accounts that are never used can also be removed. An account is unused if all
+of these are true:
+
+- it's a player's, not staff's or an administrator's;
+- its email address isn't verified;
+- it was made more than `PQ_UNUSED_ACCOUNT_DAYS` days ago (7 unless set);
+- it isn't kept;
+- it's in no team, and in no quest but its own copies of templates;
+- it has done nothing in a quest, such as activating a stop or answering a
+  challenge.
+
+Its own copies of templates are removed with it. An account is kept if an
+administrator made it or ticked **Keep this account** on its edit page, or if
+its email address has ever been verified; the users list shows which are.
+Accounts that must stay whatever happens, such as the app stores' reviewers',
+should be kept.
+
+To see which accounts are unused, without removing anything:
+
+```sh
+docker compose run --rm --no-deps app node apps/api/dist/admin/cli.js remove-unused-accounts --preview
+```
+
+Without `--preview`, it removes them. With `PQ_REMOVE_UNUSED_ACCOUNTS=true` in
+`app.env`, the server removes them itself, an hour after it starts and then
+once a day, logging each (`unused-account-removed`) and the totals
+(`unused-accounts-removed`). A changed setting takes effect when the app
+restarts: `docker compose up -d --force-recreate app`.
+
 ### Push notification keys
 
 The server sends push notifications to the apps with Apple's and Firebase's

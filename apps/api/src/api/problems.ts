@@ -322,6 +322,7 @@ const PROBLEM_FOR_REASON: Record<ServiceErrorReason, ProblemType> = {
   "wrong-answer": Problems.wrongAnswer,
   "no-recipients": Problems.noRecipients,
   "messaging-failed": Problems.messagingFailed,
+  "too-many-requests": Problems.tooManyRequests,
 };
 
 /**

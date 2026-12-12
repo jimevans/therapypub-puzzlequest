@@ -4,6 +4,7 @@ import {
   rateLimit,
 } from "express-rate-limit";
 import { Problems, sendProblem } from "../api/problems.js";
+import { config } from "../config.js";
 import { log } from "../logger.js";
 import * as UserService from "../services/user.service.js";
 
@@ -111,6 +112,35 @@ export const signUpRateLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
   handler,
+});
+
+/**
+ * Limits sign-ups from every network address together
+ * (PQ_SIGN_UPS_PER_HOUR), so a script switching between many addresses
+ * can't make accounts without end. While it's reached, no one can sign up,
+ * so it's logged as a warning: it may mean an attack. An administrator
+ * creating users isn't limited. It comes after signUpRateLimiter, so one
+ * address's refused sign-ups don't use up everyone's.
+ */
+export const signUpTotalRateLimiter = rateLimit({
+  windowMs: ONE_HOUR,
+  // Read each time, so a test can change it.
+  limit: () => config.PQ_SIGN_UPS_PER_HOUR,
+  keyGenerator: () => "everyone",
+  skip: (req) => UserService.getLoggedInUser(req.user)?.isAdmin() ?? false,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (req, res) => {
+    log().warn(
+      { event: "sign-ups-limited", limit: config.PQ_SIGN_UPS_PER_HOUR },
+      "sign-ups from every address reached their hourly limit"
+    );
+    sendProblem(
+      res,
+      Problems.tooManyRequests,
+      "Too many people are signing up right now; please try again later"
+    );
+  },
 });
 
 /**

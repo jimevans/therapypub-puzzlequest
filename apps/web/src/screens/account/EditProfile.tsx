@@ -49,6 +49,7 @@ function EditForm({
         confirmPassword: "",
         currentPassword: "",
         role: user.role,
+        keep: user.keep ?? false,
       },
     });
   // Re-renders as the email address is typed, to ask for the password
@@ -62,6 +63,7 @@ function EditForm({
       phone,
       sms,
       role,
+      keep,
       currentPassword,
     }: AccountFormValues) =>
       dataOrThrow(
@@ -72,7 +74,7 @@ function EditForm({
             email,
             phone,
             sms,
-            ...(canChooseRole ? { role } : {}),
+            ...(canChooseRole ? { role, keep } : {}),
             ...(isOwnProfile && changesEmail(user, email)
               ? { currentPassword }
               : {}),
@@ -112,6 +114,14 @@ function EditForm({
           isEditing
           canChooseRole={canChooseRole}
         />
+        {canChooseRole && (
+          <div className={styles.checkbox}>
+            <input id="keep" type="checkbox" {...register("keep")} />
+            <label htmlFor="keep">
+              Keep this account: never remove it as unused
+            </label>
+          </div>
+        )}
         {needsPassword && (
           <FormTextField
             control={control}
