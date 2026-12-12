@@ -33,9 +33,11 @@ export function TemplateConsole({ quest }: { quest: Quest }) {
         <dd>{quest.questName}</dd>
         <dt>Copies</dt>
         <dd id="start-copies">
-          {quest.startCopies
+          {quest.startedBy === "copy"
             ? "Start as soon as they're made"
-            : "Wait to be started"}
+            : quest.startedBy === "phone"
+              ? "Start when the player calls or texts the quest number"
+              : "Start when staff start them"}
         </dd>
         <dt>New players</dt>
         <dd id="for-new-players">

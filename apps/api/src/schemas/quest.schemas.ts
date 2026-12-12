@@ -62,7 +62,12 @@ const template = z.boolean().meta({
 
 const startCopies = z.boolean().meta({
   description:
-    "For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. Ignored for other quests.",
+    "For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. The same as startedBy \"copy\", which wins if both are given; false makes a template that starts its copies at once started by staff instead. Ignored for other quests.",
+});
+
+const startedBy = z.enum(["staff", "phone", "copy"]).meta({
+  description:
+    'How the quest\'s entries start: "staff", from the quest\'s console; "phone", when a player calls or texts the quest number (staff can still start it); or, only for a template, "copy": each player\'s copy starts as soon as it\'s made. A template\'s copies start as the template says, a copy made at once being started by staff after that. New quests are started by staff.',
 });
 
 const forNewPlayers = z.boolean().meta({
@@ -89,6 +94,7 @@ export const createQuestBody = z
     textPlayersWithApp: textPlayersWithApp.optional(),
     template: template.optional(),
     startCopies: startCopies.optional(),
+    startedBy: startedBy.optional(),
     forNewPlayers: forNewPlayers.optional(),
     entrants: questEntrants.default([]),
     puzzles: z.array(questPuzzle).default([]),
@@ -143,6 +149,7 @@ export const updateQuestBody = z
     textPlayersWithApp: textPlayersWithApp.optional(),
     template: template.optional(),
     startCopies: startCopies.optional(),
+    startedBy: startedBy.optional(),
     forNewPlayers: forNewPlayers.optional(),
     entrants: questEntrants.optional(),
     puzzles: z.array(questPuzzle).optional(),

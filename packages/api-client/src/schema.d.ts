@@ -1500,6 +1500,11 @@ export interface components {
             startCopies?: boolean;
             /** @description For a template: whether every new player gets a copy when they sign up. Only for administrators, and only on templates. */
             forNewPlayers?: boolean;
+            /**
+             * @description How the quest's entries start: "staff", from the quest's console; "phone", when a player calls or texts the quest number (staff can still start it); or, only for a template, "copy": each player's copy starts as soon as it's made. A template's copies start as the template says, a copy made at once being started by staff after that. New quests are started by staff. Only for administrators.
+             * @enum {string}
+             */
+            startedBy?: "staff" | "phone" | "copy";
             /** @description For a player's copy of a template: the template's name; null for any other quest. Only for administrators. */
             fromTemplate?: string | null;
             /** @description The quest's stops, in order, as the quest defines them: each one's code, card word, setting, solution and hints. Entries have each one's progress. Only for administrators. */
@@ -4750,8 +4755,13 @@ export interface operations {
                     textPlayersWithApp?: boolean;
                     /** @description True for a template: no one plays it, so it has no entrants, and players get their own copies of it. A quest can become a template only once it has no entrants; a template becomes an ordinary quest only with entrants given in the same change. */
                     template?: boolean;
-                    /** @description For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. Ignored for other quests. */
+                    /** @description For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. The same as startedBy "copy", which wins if both are given; false makes a template that starts its copies at once started by staff instead. Ignored for other quests. */
                     startCopies?: boolean;
+                    /**
+                     * @description How the quest's entries start: "staff", from the quest's console; "phone", when a player calls or texts the quest number (staff can still start it); or, only for a template, "copy": each player's copy starts as soon as it's made. A template's copies start as the template says, a copy made at once being started by staff after that. New quests are started by staff.
+                     * @enum {string}
+                     */
+                    startedBy?: "staff" | "phone" | "copy";
                     /** @description For a template: whether every new player gets a copy when they sign up. Ignored for other quests. */
                     forNewPlayers?: boolean;
                     /** @description The users and teams playing the quest, in order: at least one, unless the quest is a template, which has none. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */
@@ -5197,8 +5207,13 @@ export interface operations {
                     textPlayersWithApp?: boolean;
                     /** @description True for a template: no one plays it, so it has no entrants, and players get their own copies of it. A quest can become a template only once it has no entrants; a template becomes an ordinary quest only with entrants given in the same change. */
                     template?: boolean;
-                    /** @description For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. Ignored for other quests. */
+                    /** @description For a template: whether a player's copy starts as soon as it's made (its first stop then waits for its code, or is in progress if it starts without one), rather than waiting to be started. The same as startedBy "copy", which wins if both are given; false makes a template that starts its copies at once started by staff instead. Ignored for other quests. */
                     startCopies?: boolean;
+                    /**
+                     * @description How the quest's entries start: "staff", from the quest's console; "phone", when a player calls or texts the quest number (staff can still start it); or, only for a template, "copy": each player's copy starts as soon as it's made. A template's copies start as the template says, a copy made at once being started by staff after that. New quests are started by staff.
+                     * @enum {string}
+                     */
+                    startedBy?: "staff" | "phone" | "copy";
                     /** @description For a template: whether every new player gets a copy when they sign up. Ignored for other quests. */
                     forNewPlayers?: boolean;
                     /** @description The users and teams playing the quest, in order: at least one, unless the quest is a template, which has none. Each has its own progress through the same stops. A player may be in only one of them, as a user or in a team. On a change, those already playing keep their progress, new ones start out not started, and those left out are removed, which is allowed only before they start. */

@@ -113,12 +113,14 @@ function user(
 async function createQuest(
   name: string,
   assigneeName: string,
-  kind: "user" | "team" = assigneeName.startsWith("team") ? "team" : "user"
+  kind: "user" | "team" = assigneeName.startsWith("team") ? "team" : "user",
+  startedBy?: "staff" | "phone"
 ): Promise<void> {
   const result = await QuestService.createQuest({
     name,
     entrants: [{ kind, name: assigneeName }],
     puzzles: [{ puzzleName: "colors" }],
+    ...(startedBy ? { startedBy } : {}),
   });
   expect(result.status).toBe("success");
 }
@@ -288,9 +290,9 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
   }
 
   it("greets a known caller and starts their quests that are waiting", async () => {
-    await createQuest("player-quest", "player");
-    await createQuest("team-quest", "team-a");
-    await createQuest("running-quest", "player");
+    await createQuest("player-quest", "player", undefined, "phone");
+    await createQuest("team-quest", "team-a", undefined, "phone");
+    await createQuest("running-quest", "player", undefined, "phone");
     await QuestService.startQuest("running-quest");
 
     const response = await call("+15551230001");
@@ -313,7 +315,7 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
   });
 
   it("starts a team's quest when a member calls", async () => {
-    await createQuest("team-quest", "team-a");
+    await createQuest("team-quest", "team-a", undefined, "phone");
 
     await call("+15551230002");
 
@@ -330,6 +332,7 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
         { kind: "user", name: "player" },
       ],
       puzzles: [{ puzzleName: "colors" }],
+      startedBy: "phone",
     });
 
     await call("+15551230001");
@@ -338,6 +341,42 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
       QuestStatus.IN_PROGRESS
     );
     expect((await storedQuest("race")).entries[0]!.status).toBe(
+      QuestStatus.NOT_STARTED
+    );
+  });
+
+  it("leaves quests that staff start for staff, including those made before quests said", async () => {
+    await createQuest("staff-quest", "player", undefined, "staff");
+    // Made before quests said how they start: started by staff.
+    await createQuest("older-quest", "player");
+    await QuestModel.updateOne(
+      { name: "older-quest" },
+      { $unset: { startedBy: 1 } }
+    );
+
+    const response = await call("+15551230001");
+
+    expect(response.text).toContain(
+      "The puzzle master says you have no quests waiting to start."
+    );
+    for (const name of ["staff-quest", "older-quest"]) {
+      expect((await storedQuest(name)).entries[0]!.status).toBe(
+        QuestStatus.NOT_STARTED
+      );
+    }
+  });
+
+  it("starts only the quests started by phone, of those waiting", async () => {
+    await createQuest("staff-quest", "player", undefined, "staff");
+    await createQuest("phone-quest", "player", undefined, "phone");
+
+    const response = await call("+15551230001");
+
+    expect(response.text).toContain("Your quest starts now.");
+    expect((await storedQuest("phone-quest")).entries[0]!.status).toBe(
+      QuestStatus.IN_PROGRESS
+    );
+    expect((await storedQuest("staff-quest")).entries[0]!.status).toBe(
       QuestStatus.NOT_STARTED
     );
   });
@@ -367,7 +406,7 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
   ])(
     "asks callers with a hidden number (%s) to contact an administrator",
     async (_, from) => {
-      await createQuest("player-quest", "player");
+      await createQuest("player-quest", "player", undefined, "phone");
 
       const response = await call(from);
 
@@ -386,6 +425,7 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
           name: "empty-quest",
           entrants: [{ kind: "user", name: "player" }],
           puzzles: [],
+          startedBy: "phone",
         })
       ).status
     ).toBe("success");
@@ -419,8 +459,9 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
       name: "empty-quest",
       entrants: [{ kind: "user", name: "player" }],
       puzzles: [],
+      startedBy: "phone",
     });
-    await createQuest("player-quest", "player");
+    await createQuest("player-quest", "player", undefined, "phone");
     const logs = recordLogs();
 
     const response = await call("+15551230001");
@@ -438,7 +479,7 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
   });
 
   it("asks the caller to try again when the database fails, logging why", async () => {
-    await createQuest("player-quest", "player");
+    await createQuest("player-quest", "player", undefined, "phone");
     const logs = recordLogs();
     vi.spyOn(UserModel, "find").mockRejectedValueOnce(
       new Error("the database is down")
@@ -459,12 +500,87 @@ describe("POST /api/v1/webhooks/twilio/voice", () => {
   });
 
   it("logs no caller's number", async () => {
-    await createQuest("player-quest", "player");
+    await createQuest("player-quest", "player", undefined, "phone");
     const logs = recordLogs();
 
     await call("+15551230001");
 
     expect(JSON.stringify(logs)).not.toContain("5551230001");
+  });
+});
+
+describe("starting quests by text", () => {
+  function text(from: string, body: string): request.Test {
+    return sendWebhook("/api/v1/webhooks/twilio/messages", {
+      From: from,
+      Body: body,
+    });
+  }
+
+  it("starts the sender's quests that wait to start by phone, whatever the text, and says so", async () => {
+    await createQuest("player-quest", "player", undefined, "phone");
+    await createQuest("team-quest", "team-a", undefined, "phone");
+    const logs = recordLogs();
+
+    const response = await text("+15551230002", "hello?");
+
+    expect(response.text).toContain("Your quest starts now!");
+    expect(response.text).toContain("Reply 'STOP' to unsubscribe");
+    expect((await storedQuest("team-quest")).entries[0]!.status).toBe(
+      QuestStatus.IN_PROGRESS
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({ event: "text-started", started: 1, failed: 0 })
+    );
+  });
+
+  it("leaves quests that staff start, and answers the text as before", async () => {
+    await createQuest("staff-quest", "player", undefined, "staff");
+
+    const response = await text("+15551230001", "hello?");
+
+    expect(response.text).toContain(
+      "The puzzle master is not expecting to hear from you at this time."
+    );
+    expect((await storedQuest("staff-quest")).entries[0]!.status).toBe(
+      QuestStatus.NOT_STARTED
+    );
+  });
+
+  it("doesn't start anything for STOP, START or HELP", async () => {
+    await createQuest("player-quest", "player", undefined, "phone");
+
+    for (const word of ["HELP", "STOP", "START"]) {
+      await text("+15551230001", word);
+    }
+
+    expect((await storedQuest("player-quest")).entries[0]!.status).toBe(
+      QuestStatus.NOT_STARTED
+    );
+  });
+
+  it("asks the sender to try again when no quest could start, logging why", async () => {
+    // A quest with no stops can't start.
+    await QuestService.createQuest({
+      name: "empty-quest",
+      entrants: [{ kind: "user", name: "player" }],
+      puzzles: [],
+      startedBy: "phone",
+    });
+    const logs = recordLogs();
+
+    const response = await text("+15551230001", "go");
+
+    expect(response.text).toContain(
+      "The puzzle master couldn't start your quest just now."
+    );
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        level: "error",
+        event: "text-start-failed",
+        questName: "empty-quest",
+      })
+    );
   });
 });
 

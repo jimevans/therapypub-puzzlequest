@@ -592,6 +592,10 @@ export const questSchema = z
       description:
         "For a template: whether every new player gets a copy when they sign up. Only for administrators, and only on templates.",
     }),
+    startedBy: z.enum(["staff", "phone", "copy"]).optional().meta({
+      description:
+        'How the quest\'s entries start: "staff", from the quest\'s console; "phone", when a player calls or texts the quest number (staff can still start it); or, only for a template, "copy": each player\'s copy starts as soon as it\'s made. A template\'s copies start as the template says, a copy made at once being started by staff after that. New quests are started by staff. Only for administrators.',
+    }),
     fromTemplate: z.string().nullable().optional().meta({
       description:
         "For a player's copy of a template: the template's name; null for any other quest. Only for administrators.",
@@ -776,6 +780,7 @@ export function toQuestResource({
     visibility: definition.visibility,
     textPlayersWithApp: definition.textAppPlayers,
     template: definition.template,
+    startedBy: definition.startedBy,
     fromTemplate: definition.fromTemplate ?? null,
     ...(definition.template
       ? {

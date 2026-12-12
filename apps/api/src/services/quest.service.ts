@@ -43,6 +43,7 @@ import {
   type AssigneeKind,
   type ChallengeChannel,
   type QuestData,
+  type QuestStart,
   type QuestVisibility,
   QuestModel,
   QuestStatus,
@@ -552,8 +553,16 @@ export interface QuestDefinition {
    * an update, it stays as it is; new quests aren't templates.
    */
   template?: boolean;
-  /** For a template: whether a player's copy starts as soon as it's made. */
+  /**
+   * For a template: whether a player's copy starts as soon as it's made.
+   * The same as startedBy "copy"; startedBy wins if both are given.
+   */
   startCopies?: boolean;
+  /**
+   * How the quest's entries start: "copy" only for a template. Left out of
+   * an update, it stays as it is; new quests are started by staff.
+   */
+  startedBy?: QuestStart;
   /** For a template: whether every new player gets a copy. */
   forNewPlayers?: boolean;
   /**
@@ -1182,12 +1191,31 @@ export interface DefinedQuest {
   template: boolean;
   /** For a template: whether a copy starts as soon as it's made. */
   startCopies: boolean;
+  /** How the quest's entries start; for a template, its copies'. */
+  startedBy: QuestStart;
   /** For a template: whether every new player gets a copy. */
   forNewPlayers: boolean;
   /** For a player's copy of a template: the template's name. */
   fromTemplate?: string;
   /** The stops, in order. */
   stops: QuestStop[];
+}
+
+/**
+ * Picks out the quests that players start by calling or texting the quest
+ * number.
+ * @param names the quests' names
+ * @returns the names of those started by phone
+ */
+export async function startedByPhone(
+  names: readonly string[]
+): Promise<Set<string>> {
+  // A quest made before startedBy is started by staff, or by its copying.
+  const quests = await QuestModel.find(
+    { name: { $in: names }, startedBy: "phone" },
+    { name: 1 }
+  ).lean();
+  return new Set(quests.map(({ name }) => name));
 }
 
 /**
@@ -1225,7 +1253,8 @@ export async function getDefinedQuests(
     visibility: (quest.visibility ?? "public") as QuestVisibility,
     textAppPlayers: quest.textAppPlayers ?? false,
     template: quest.template ?? false,
-    startCopies: quest.startCopies ?? false,
+    startCopies: startedByOf(quest) === "copy",
+    startedBy: startedByOf(quest),
     forNewPlayers: quest.forNewPlayers ?? false,
     ...(quest.fromTemplate ? { fromTemplate: quest.fromTemplate } : {}),
     stops: quest.puzzles.map((stop) => {
@@ -1812,19 +1841,78 @@ function entrantsError(
 }
 
 /**
- * A template's own settings, stored only on templates.
- * @param template whether the quest is a template
- * @param settings the settings given, if any
- * @returns the fields to store
+ * How a stored quest's entries start, reading a quest made before startedBy
+ * by its startCopies.
+ * @param quest the stored quest
+ * @returns how it starts
  */
-function templateSettings(
+export function startedByOf(
+  quest: Pick<QuestData, "template" | "startCopies"> & {
+    startedBy?: string | null;
+  }
+): QuestStart {
+  if (quest.startedBy) {
+    return quest.startedBy as QuestStart;
+  }
+  return quest.template && quest.startCopies ? "copy" : "staff";
+}
+
+/**
+ * The settings for how a quest starts and, on templates, who gets copies.
+ * @param name the quest's name, for the message
+ * @param template whether the quest is a template
+ * @param settings the settings given
+ * @param current how the quest starts now, when it's being changed
+ * @returns the fields to store, or an error result if the quest isn't a
+ *  template but would start when copied
+ */
+function questSettings(
+  name: string,
   template: boolean,
-  settings: Pick<QuestDefinition, "startCopies" | "forNewPlayers">
-) {
+  settings: Pick<
+    QuestDefinition,
+    "startedBy" | "startCopies" | "forNewPlayers"
+  >,
+  current: QuestStart = "staff"
+):
+  | { ok: true; fields: Record<string, unknown> }
+  | { ok: false; error: QuestErrorResult } {
+  let startedBy = settings.startedBy;
+  // startCopies is a template's setting: other quests ignore it.
+  if (
+    startedBy === undefined &&
+    settings.startCopies !== undefined &&
+    template
+  ) {
+    startedBy = settings.startCopies
+      ? "copy"
+      : current === "copy"
+        ? "staff"
+        : current;
+  }
+  if (startedBy === "copy" && !template) {
+    return {
+      ok: false,
+      error: {
+        status: "error",
+        statusCode: 400,
+        reason: "invalid-quest",
+        field: "startedBy",
+        message: `Quest ${name} isn't a template, so it can't start as soon as it's copied`,
+      },
+    };
+  }
+  // A quest that stops being a template is started by staff instead.
+  const start =
+    startedBy ?? (current === "copy" && !template ? "staff" : current);
   return {
-    template,
-    startCopies: template && (settings.startCopies ?? false),
-    forNewPlayers: template && (settings.forNewPlayers ?? false),
+    ok: true,
+    fields: {
+      template,
+      startedBy: start,
+      startCopies: start === "copy",
+      forNewPlayers: template && (settings.forNewPlayers ?? false),
+    },
   };
 }
 
@@ -1865,6 +1953,10 @@ export async function createQuest(
   if (taken) {
     return taken;
   }
+  const settings = questSettings(questName, template, questDefinition);
+  if (!settings.ok) {
+    return settings.error;
+  }
   const stops: ReturnType<typeof createStop>[] = [];
   if (questDefinition.puzzles) {
     const puzzleNames = questDefinition.puzzles.map(
@@ -1891,7 +1983,7 @@ export async function createQuest(
     displayName: questDefinition.displayName || questName,
     visibility: questDefinition.visibility ?? "public",
     textAppPlayers: questDefinition.textAppPlayers ?? false,
-    ...templateSettings(template, questDefinition),
+    ...settings.fields,
     puzzles: stops,
     entries: entrants.map((entrant) => newEntry(entrant, stops)),
   });
@@ -1951,8 +2043,13 @@ export interface QuestCopyDefinition {
 function copyOf(
   original: Pick<
     QuestData,
-    "puzzles" | "visibility" | "textAppPlayers" | "challenges"
-  >,
+    | "puzzles"
+    | "visibility"
+    | "textAppPlayers"
+    | "challenges"
+    | "template"
+    | "startCopies"
+  > & { startedBy?: string | null },
   copy: {
     name: string;
     displayName: string;
@@ -1974,6 +2071,10 @@ function copyOf(
     displayName: copy.displayName,
     visibility: original.visibility ?? "public",
     textAppPlayers: original.textAppPlayers ?? false,
+    // A template's copy started as it's made is started by staff after
+    // that, as after a reset.
+    startedBy:
+      startedByOf(original) === "copy" ? "staff" : startedByOf(original),
     ...(copy.fromTemplate ? { fromTemplate: copy.fromTemplate } : {}),
     puzzles: stops,
     entries: copy.entrants.map((entrant) => newEntry(entrant, stops)),
@@ -2145,7 +2246,7 @@ export async function giveTemplate(
       }
       return unexpectedErrorResult("giveTemplate", err);
     }
-    if (template.startCopies) {
+    if (startedByOf(template) === "copy") {
       const started = await startQuest(copy.questName, origin);
       if (started.status === "error") {
         return started;
@@ -2405,13 +2506,21 @@ export async function updateQuest(
     if (shapeError) {
       return shapeError;
     }
-    foundQuest.set(
-      templateSettings(template, {
-        startCopies: questDefinition.startCopies ?? foundQuest.startCopies,
+    const settings = questSettings(
+      questDefinition.name,
+      template,
+      {
+        startedBy: questDefinition.startedBy,
+        startCopies: questDefinition.startCopies,
         forNewPlayers:
           questDefinition.forNewPlayers ?? foundQuest.forNewPlayers,
-      })
+      },
+      startedByOf(foundQuest)
     );
+    if (!settings.ok) {
+      return settings.error;
+    }
+    foundQuest.set(settings.fields);
     try {
       await foundQuest.save();
     } catch (err) {

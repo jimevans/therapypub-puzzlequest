@@ -850,6 +850,7 @@ describe("a template's page", () => {
     textPlayersWithApp: false,
     template: true,
     startCopies: true,
+    startedBy: "copy",
     forNewPlayers: false,
     stops: [
       {

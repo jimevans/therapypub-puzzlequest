@@ -35,6 +35,8 @@ function EditorForm({ quest }: { quest?: Quest }) {
     register,
     handleSubmit,
     setError,
+    getValues,
+    setValue,
     formState: { isDirty, errors },
   } = useForm<QuestFormValues>({ defaultValues: formValuesOf(quest) });
   const { fields, append, remove, move } = useFieldArray({
@@ -101,7 +103,70 @@ function EditorForm({ quest }: { quest?: Quest }) {
           label="Display name"
           description="What players see."
         />
-        <div className={styles.field}>
+        <fieldset id="who-plays" className={styles.field}>
+          <legend>Who plays it</legend>
+          {canBeTemplate && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  aria-describedby="template-description"
+                  {...register("isTemplate", {
+                    // Only a template's copies can start as they're made.
+                    onChange: (event: { target: { checked: boolean } }) => {
+                      if (
+                        !event.target.checked &&
+                        getValues("startedBy") === "copy"
+                      ) {
+                        setValue("startedBy", "staff");
+                      }
+                    },
+                  })}
+                />{" "}
+                Template
+              </label>
+              <p id="template-description" className={styles.note}>
+                No one plays a template. Players get their own copies of it.
+              </p>
+            </>
+          )}
+          {isTemplate ? (
+            <label>
+              <input type="checkbox" {...register("forNewPlayers")} /> Give a
+              copy to every new player
+            </label>
+          ) : (
+            <EntrantsField
+              control={control}
+              error={errors.entrants?.message ?? errors.entrants?.root?.message}
+            />
+          )}
+        </fieldset>
+
+        <fieldset id="how-it-starts" className={styles.field}>
+          <legend>How it starts</legend>
+          <label>
+            <input type="radio" value="staff" {...register("startedBy")} />{" "}
+            Staff start it, from the quest&apos;s console
+          </label>
+          <label>
+            <input type="radio" value="phone" {...register("startedBy")} />{" "}
+            Players start it by calling or texting the quest number
+          </label>
+          {isTemplate && (
+            <label>
+              <input type="radio" value="copy" {...register("startedBy")} />{" "}
+              Each copy starts as soon as a player gets it
+            </label>
+          )}
+          <p className={styles.note}>
+            Staff can always start it from the console.
+            {isTemplate ? " Each player's copy starts this way." : ""}
+          </p>
+        </fieldset>
+
+        <fieldset id="who-follows" className={styles.field}>
+          <legend>Who can follow it</legend>
           <label>
             <input
               type="checkbox"
@@ -113,42 +178,7 @@ function EditorForm({ quest }: { quest?: Quest }) {
           <p id="private-description" className={styles.note}>
             Only its players and staff can follow it. Otherwise anyone can.
           </p>
-        </div>
-
-        {canBeTemplate && (
-          <div className={styles.field}>
-            <label>
-              <input
-                type="checkbox"
-                aria-describedby="template-description"
-                {...register("isTemplate")}
-              />{" "}
-              Template
-            </label>
-            <p id="template-description" className={styles.note}>
-              No one plays a template. Players get their own copies of it.
-            </p>
-          </div>
-        )}
-
-        {isTemplate ? (
-          <fieldset id="template-settings" className={styles.field}>
-            <legend>Copies</legend>
-            <label>
-              <input type="checkbox" {...register("startCopies")} /> Start each
-              copy as soon as it&apos;s made
-            </label>
-            <label>
-              <input type="checkbox" {...register("forNewPlayers")} /> Give a
-              copy to every new player
-            </label>
-          </fieldset>
-        ) : (
-          <EntrantsField
-            control={control}
-            error={errors.entrants?.message ?? errors.entrants?.root?.message}
-          />
-        )}
+        </fieldset>
 
         <fieldset id="stops" className={styles.stops}>
           <legend>Stops</legend>
