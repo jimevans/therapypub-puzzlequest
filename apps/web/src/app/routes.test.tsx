@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
@@ -230,6 +230,45 @@ describe("the routes", () => {
     expect(
       screen.queryByRole("heading", { name: "The quest screen" })
     ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/user/player", "Profile"],
+    ["/user/player/edit", "Edit"],
+    ["/user/register", "Sign-up"],
+  ])(
+    "show an administrator %s in the frame of their screens, with the way back to the lists",
+    async (path, name) => {
+      vi.mocked(api.GET).mockImplementation((async (path: string) =>
+        path === "/sessions/current"
+          ? ok({ user: aUser({ userName: "boss", role: "admin" }) })
+          : signedOut()) as never);
+      renderAt(path);
+
+      expect(await screen.findByRole("heading", { name })).toBeVisible();
+      const sections = screen.getByRole("navigation", {
+        name: "Administration",
+      });
+      expect(
+        within(sections).getByRole("link", { name: "Users" })
+      ).toHaveAttribute("href", "/users");
+    }
+  );
+
+  it("show a player their profile in the usual frame", async () => {
+    vi.mocked(api.GET).mockImplementation((async (path: string) =>
+      path === "/sessions/current"
+        ? ok({ user: aUser({ userName: "player", role: "player" }) })
+        : refusal("not-found", "Nothing here")) as never);
+    renderAt("/user/player");
+
+    expect(
+      await screen.findByRole("heading", { name: "Profile" })
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("navigation", { name: "Administration" })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Account" })).toBeVisible();
   });
 
   it("show staff their view at a quest's address", async () => {
