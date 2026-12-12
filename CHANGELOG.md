@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.10.0 — 2026-12-12
+
 ### Players
 
 - A player's account that's never used is removed, if the site has turned
