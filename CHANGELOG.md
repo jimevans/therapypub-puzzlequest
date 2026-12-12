@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.10.1 — 2026-12-12
+
 ### Players
 
 - The privacy policy says players must be 13 or over, as the terms do, with
