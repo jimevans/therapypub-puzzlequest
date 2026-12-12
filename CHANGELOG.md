@@ -8,6 +8,15 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Players
+
+- The privacy policy says players must be 13 or over, as the terms do, with
+  a parent's or guardian's permission under 18; how calls to the quest
+  number and texted answers are used; and that an account never used is
+  deleted. The terms describe the app and play.questoffscreen.com, and say
+  more about the text messages: what they are, how often, HELP, STOP and
+  START.
+
 ### Administrators
 
 - A user's page, editing it, and making a new user have the administrators'
