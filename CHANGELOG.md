@@ -8,6 +8,8 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.11.0 — 2026-12-12
+
 ### Players
 
 - Calling the quest number starts only quests set to start that way, so a
