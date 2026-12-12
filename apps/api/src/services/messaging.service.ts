@@ -55,13 +55,16 @@ export function isHiddenNumber(from: string | undefined): boolean {
 }
 
 /**
- * Starts every entry not yet started in the quests a caller plays (their own,
- * or their team's), for each user with the caller's number.
- * @param users the users with the caller's number
+ * Starts every entry not yet started in the quests a caller or texter plays
+ * (their own, or their team's) that players start by phone, for each user
+ * with their number.
+ * @param users the users with the caller's or texter's number
+ * @param via how they reached the puzzle master, for the log
  * @returns how many entries started, and how many couldn't be
  */
 async function startWaitingEntries(
-  users: readonly UserService.User[]
+  users: readonly UserService.User[],
+  via: "call" | "text"
 ): Promise<{ started: number; failed: number }> {
   const counts = { started: 0, failed: 0 };
   for (const user of users) {
@@ -72,9 +75,14 @@ async function startWaitingEntries(
     if (found.status === "error") {
       continue;
     }
-    const waiting = found.data.filter(
+    const notStarted = found.data.filter(
       (quest) => quest.status === QuestStatus.NOT_STARTED
     );
+    // Only quests the players start by phone: others wait for staff.
+    const byPhone = await QuestService.startedByPhone(
+      notStarted.map(({ name }) => name)
+    );
+    const waiting = notStarted.filter(({ name }) => byPhone.has(name));
     for (const { name, entryId } of waiting) {
       const started = await QuestService.startQuest(name, {}, { entryId });
       if (started.status === "success") {
@@ -83,12 +91,12 @@ async function startWaitingEntries(
         counts.failed++;
         log().error(
           {
-            event: "call-start-failed",
+            event: `${via}-start-failed`,
             questName: name,
             entryId,
             reason: started.reason,
           },
-          "couldn't start a quest for a caller"
+          `couldn't start a quest for a ${via === "call" ? "caller" : "texter"}`
         );
       }
     }
@@ -98,7 +106,8 @@ async function startWaitingEntries(
 
 /**
  * Answers an incoming phone call. A known caller's entries that haven't
- * started (their own, or their team's) are started first, and the caller is
+ * started (their own, or their team's), in quests the players start by
+ * phone, are started first, and the caller is
  * then told what happened: so what they hear is true, and the quests have
  * started by the time they hang up. Unknown numbers are rejected. This never
  * fails: if starting goes wrong, the caller is asked to try again, and why is
@@ -125,7 +134,7 @@ export async function respondToVoiceCall(
       voiceResponse.reject({ reason: "rejected" });
       return voiceResponse.toString();
     }
-    const { started, failed } = await startWaitingEntries(users.data);
+    const { started, failed } = await startWaitingEntries(users.data, "call");
     log().info(
       { event: "call-answered", started, failed },
       "answered a call to the puzzle master"
@@ -216,6 +225,10 @@ const NOT_EXPECTED_TEXT =
   "The puzzle master is not expecting to hear from you at this time.";
 const ALREADY_ANSWERED_TEXT = "This challenge has already been answered.";
 const WRONG_ANSWER_TEXT = "Your response was incorrect.";
+const STARTED_TEXT =
+  "Your quest starts now! Sign in at play.questoffscreen.com, or in the Quest Offscreen app, to begin. Save this number: the puzzle master texts from it. Good luck.";
+const NOT_STARTED_TEXT =
+  "The puzzle master couldn't start your quest just now. Please try again in a few minutes, or contact an administrator for assistance.";
 const NOT_CHECKED_TEXT =
   "The puzzle master couldn't check your answer just now. Please try again in a few minutes, or contact an administrator for assistance.";
 
@@ -259,6 +272,22 @@ export async function respondToTextMessage(
         "received a request about texting"
       );
       return messageResponse.toString();
+    }
+    // Any text starts the sender's quests that wait to be started by phone;
+    // a quest not started has no challenges for it to answer.
+    const senders = await UserService.getUsersByPhoneNumber(from);
+    if (senders.status === "success") {
+      const { started, failed } = await startWaitingEntries(
+        senders.data,
+        "text"
+      );
+      if (started + failed > 0) {
+        log().info(
+          { event: "text-started", started, failed },
+          "started quests for a text"
+        );
+        return reply(started > 0 ? STARTED_TEXT : NOT_STARTED_TEXT);
+      }
     }
     const outcome = await answerByText(from, messageBody);
     log().info(

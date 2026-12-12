@@ -53,8 +53,12 @@ export interface QuestFormValues {
    * A template has no teams or players.
    */
   isTemplate: boolean;
-  /** For a template: whether a player's copy starts as soon as it's made. */
-  startCopies: boolean;
+  /**
+   * How it starts: by staff, by the players calling or texting the quest
+   * number, or,
+   * for a template, each copy as soon as it's made.
+   */
+  startedBy: Quest["startedBy"] & string;
   /** For a template: whether every new player gets a copy. */
   forNewPlayers: boolean;
   /** The teams and players playing it, in order; at least one, unless it's a template. */
@@ -73,7 +77,7 @@ export function formValuesOf(quest?: Quest): QuestFormValues {
     displayName: quest?.displayName ?? "",
     isPrivate: quest?.visibility === "private",
     isTemplate: quest?.template ?? false,
-    startCopies: quest?.startCopies ?? false,
+    startedBy: quest?.startedBy ?? "staff",
     forNewPlayers: quest?.forNewPlayers ?? false,
     // A deleted team or player has no name to send, so it can't stay.
     entrants:
@@ -180,7 +184,11 @@ export async function saveQuest(
     : values.entrants.map(({ kind, name }) => ({ kind, name }));
   const template = {
     template: values.isTemplate,
-    startCopies: values.isTemplate && values.startCopies,
+    // Only a template's copies can start as they're made.
+    startedBy:
+      values.startedBy === "copy" && !values.isTemplate
+        ? ("staff" as const)
+        : values.startedBy,
     forNewPlayers: values.isTemplate && values.forNewPlayers,
   };
   const puzzles = values.stops.map(

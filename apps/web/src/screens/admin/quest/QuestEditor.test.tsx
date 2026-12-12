@@ -210,7 +210,7 @@ describe("creating a quest", () => {
         displayName: "The Trail",
         visibility: "public",
         template: false,
-        startCopies: false,
+        startedBy: "staff",
         forNewPlayers: false,
         entrants: [{ kind: "team", name: "reds" }],
         puzzles: [
@@ -251,7 +251,9 @@ describe("creating a quest", () => {
       screen.queryByLabelText("Add a team or player")
     ).not.toBeInTheDocument();
     await user.click(
-      screen.getByLabelText("Start each copy as soon as it's made")
+      screen.getByRole("radio", {
+        name: "Each copy starts as soon as a player gets it",
+      })
     );
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -264,12 +266,65 @@ describe("creating a quest", () => {
         displayName: "Learn to Play",
         visibility: "public",
         template: true,
-        startCopies: true,
+        startedBy: "copy",
         forNewPlayers: false,
         entrants: [],
         puzzles: [],
       },
     });
+  });
+
+  it("lets players start it by calling or texting the quest number", async () => {
+    const user = userEvent.setup();
+    apiWith(QUEST);
+    const patch = vi
+      .spyOn(api, "PATCH")
+      .mockResolvedValue(ok(asStored(QUEST)) as never);
+    show("/quest/trail/edit");
+
+    const how = within(
+      await screen.findByRole("group", { name: "How it starts" })
+    );
+    expect(
+      how.getByRole("radio", {
+        name: "Staff start it, from the quest's console",
+      })
+    ).toBeChecked();
+    // Only a template's copies can start as they're made.
+    expect(how.queryByRole("radio", { name: /copy starts/ })).toBeNull();
+    await user.click(
+      how.getByRole("radio", {
+        name: "Players start it by calling or texting the quest number",
+      })
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("/quests/{questName}", {
+        params: { path: { questName: "trail" } },
+        body: expect.objectContaining({ startedBy: "phone" }),
+      })
+    );
+  });
+
+  it("has staff start a template's copies once it's no longer a template", async () => {
+    const user = userEvent.setup();
+    apiWith(null);
+    show("/quest/new");
+
+    await user.click(await screen.findByLabelText("Template"));
+    await user.click(
+      screen.getByRole("radio", {
+        name: "Each copy starts as soon as a player gets it",
+      })
+    );
+    await user.click(screen.getByLabelText("Template"));
+
+    expect(
+      screen.getByRole("radio", {
+        name: "Staff start it, from the quest's console",
+      })
+    ).toBeChecked();
   });
 
   it("doesn't offer to make a quest that players are in a template", async () => {
@@ -347,7 +402,7 @@ describe("editing a quest", () => {
         displayName: "The Trail",
         visibility: "public",
         template: false,
-        startCopies: false,
+        startedBy: "staff",
         forNewPlayers: false,
         entrants: [{ kind: "team", name: "reds" }],
         puzzles: [

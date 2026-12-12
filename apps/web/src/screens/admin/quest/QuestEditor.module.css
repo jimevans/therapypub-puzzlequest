@@ -16,8 +16,15 @@
 }
 
 .field > label,
+.field > legend,
 .stops legend {
   font-weight: 600;
+}
+
+/* In a group of settings, the legend names the group, and each choice is
+   plain. */
+fieldset.field > label {
+  font-weight: 400;
 }
 
 .select {

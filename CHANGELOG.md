@@ -8,6 +8,35 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+### Players
+
+- Calling the quest number starts only quests set to start that way, so a
+  call can no longer start a quest meant for another day.
+- Texting the quest number starts them too: any text, from a player with
+  such a quest waiting, starts it, and the reply says so. STOP, START and
+  HELP still only change or explain texting.
+  The privacy policy and terms say so.
+
+### Administrators
+
+- Each quest says how it starts, in the editor's new **How it starts**
+  group: staff start it from the console (as new quests do), players start
+  it by calling or texting the quest number, or, for a template, each copy starts as
+  soon as a player gets it (what **Start each copy as soon as it's made**
+  was). Staff can always start a quest from the console. A template's
+  setting passes to its copies. The editor's settings are grouped into
+  **Who plays it**, **How it starts** and **Who can follow it**.
+- Quests made before this start by staff, except templates that started
+  their copies at once, which still do. A quest that starts with a call
+  must now be set to start by phone.
+
+### The API
+
+- API version 1.7.0: a quest has `startedBy`, `staff`, `phone` or (for a
+  template) `copy`, for administrators, set with `POST /quests` and
+  `PATCH /quests/{questName}`. `startCopies` still works: it reads as
+  `startedBy` is `copy`.
+
 ## 1.10.1 — 2026-12-12
 
 ### Players

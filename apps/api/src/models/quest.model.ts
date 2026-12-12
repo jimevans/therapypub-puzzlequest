@@ -10,6 +10,14 @@ export { QuestPuzzleStatus, QuestStatus };
 export const QuestVisibility = ["public", "private"] as const;
 export type QuestVisibility = (typeof QuestVisibility)[number];
 
+/**
+ * How a quest's entries start: by staff, from the quest's console; by the
+ * players calling or texting the quest number (or by staff); or, for a
+ * template's copies, as soon as a copy is made.
+ */
+export const QuestStart = ["staff", "phone", "copy"] as const;
+export type QuestStart = (typeof QuestStart)[number];
+
 /** What a quest can be assigned to. */
 export const AssigneeKind = ["user", "team"] as const;
 export type AssigneeKind = (typeof AssigneeKind)[number];
@@ -258,6 +266,13 @@ const questSchema = new Schema(
      * rather than waiting for staff to start it. Unset means false.
      */
     startCopies: { type: Boolean, default: false },
+    /**
+     * How the quest's entries start (see QuestStart); for a template, how its
+     * copies start. Unset, as on quests made before 1.11.0, means "copy" for
+     * a template with startCopies, and "staff" for any other quest. Kept in
+     * step with startCopies, which is true exactly when this is "copy".
+     */
+    startedBy: { type: String, enum: QuestStart },
     /**
      * For a template: whether every new player gets a copy when they sign
      * up. Unset means false.

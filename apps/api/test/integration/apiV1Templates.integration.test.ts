@@ -106,6 +106,7 @@ describe("a template", () => {
       template: true,
       fromTemplate: null,
       startCopies: true,
+      startedBy: "copy",
       forNewPlayers: true,
       stops: [
         {
@@ -208,6 +209,8 @@ describe("a template", () => {
     const quest = bodyOf(changed);
     expect(quest.template).toBe(false);
     expect(quest).not.toHaveProperty("startCopies");
+    // Its players are started by staff, as it can't start when copied.
+    expect(quest.startedBy).toBe("staff");
     expect(quest.entries).toHaveLength(1);
     const stored = (await QuestModel.findOne({ name: "tutorial" }).lean())!;
     expect(stored.startCopies).toBe(false);
@@ -323,8 +326,131 @@ describe("an ordinary quest", () => {
 
     expect(quest.template).toBe(false);
     expect(quest).not.toHaveProperty("forNewPlayers");
+    expect(quest.startedBy).toBe("staff");
     const stored = (await QuestModel.findOne({ name: "ordinary" }).lean())!;
     expect(stored.forNewPlayers).toBe(false);
+  });
+});
+
+describe("how a quest starts", () => {
+  /**
+   * Makes a quest, as the administrator.
+   * @param questName its name
+   * @param fields its settings
+   * @returns the response
+   */
+  function make(questName: string, fields: Record<string, unknown>) {
+    return as("admin", "post", "/quests").send({
+      questName,
+      displayName: questName,
+      puzzles: [{ puzzleName: "welcome" }],
+      ...fields,
+    });
+  }
+
+  it("is by staff for a new quest, unless it says otherwise", async () => {
+    const staff = await make("event", {
+      entrants: [{ kind: "player", name: "player" }],
+    });
+    expect(bodyOf(staff)).toMatchObject({ startedBy: "staff" });
+
+    const call = await make("phoned", {
+      entrants: [{ kind: "player", name: "player" }],
+      startedBy: "phone",
+    });
+    expect(bodyOf(call)).toMatchObject({ startedBy: "phone" });
+
+    const changed = await as("admin", "patch", "/quests/phoned").send({
+      startedBy: "staff",
+    });
+    expect(bodyOf(changed)).toMatchObject({ startedBy: "staff" });
+  });
+
+  it("is never when copied for a quest that isn't a template", async () => {
+    const refused = await make("event", {
+      entrants: [{ kind: "player", name: "player" }],
+      startedBy: "copy",
+    });
+
+    expect(refused.status).toBe(422);
+    expect(bodyOf(refused)).toMatchObject({
+      type: "/problems/invalid-quest",
+      detail:
+        "Quest event isn't a template, so it can't start as soon as it's copied",
+    });
+    expect(await QuestModel.exists({ name: "event" })).toBeNull();
+  });
+
+  it("is read from startCopies on a template made before quests said", async () => {
+    await QuestModel.updateOne(
+      { name: "tutorial" },
+      { $unset: { startedBy: 1 } }
+    );
+
+    expect(bodyOf(await as("admin", "get", "/quests/tutorial"))).toMatchObject({
+      startCopies: true,
+      startedBy: "copy",
+    });
+    await as("admin", "post", "/quests/tutorial/assignments")
+      .send({ players: ["player"] })
+      .expect(200);
+    expect(
+      bodyOf(await as("admin", "get", "/quests/tutorial-player"))
+    ).toMatchObject({
+      startedBy: "staff",
+      entries: [expect.objectContaining({ status: "inProgress" })],
+    });
+  });
+
+  it("follows startCopies, unless startedBy is given too", async () => {
+    const off = await as("admin", "patch", "/quests/tutorial").send({
+      startCopies: false,
+    });
+    expect(bodyOf(off)).toMatchObject({
+      startCopies: false,
+      startedBy: "staff",
+    });
+
+    const both = await as("admin", "patch", "/quests/tutorial").send({
+      startCopies: true,
+      startedBy: "phone",
+    });
+    expect(bodyOf(both)).toMatchObject({
+      startCopies: false,
+      startedBy: "phone",
+    });
+  });
+
+  it("is kept by a copy of an ordinary quest", async () => {
+    await make("phoned", {
+      entrants: [{ kind: "player", name: "player" }],
+      startedBy: "phone",
+    }).expect(201);
+
+    const copied = await as("admin", "post", "/quests/phoned/copies").send({
+      questName: "phoned-again",
+      entrants: [{ kind: "player", name: "player" }],
+    });
+
+    expect(copied.status).toBe(201);
+    expect(
+      bodyOf(await as("admin", "get", "/quests/phoned-again"))
+    ).toMatchObject({ startedBy: "phone" });
+  });
+
+  it("passes from a template to its copies", async () => {
+    await make("walk", { template: true, startedBy: "phone" }).expect(201);
+
+    await as("admin", "post", "/quests/walk/assignments")
+      .send({ players: ["player"] })
+      .expect(200);
+
+    expect(
+      bodyOf(await as("admin", "get", "/quests/walk-player"))
+    ).toMatchObject({
+      startedBy: "phone",
+      entries: [expect.objectContaining({ status: "notStarted" })],
+    });
   });
 });
 
