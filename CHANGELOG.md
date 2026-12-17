@@ -8,6 +8,20 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.11.1 — 2026-12-17
+
+### Running the site
+
+- Puzzle media's bucket server, SeaweedFS, is version 4.57 (in
+  `deploy/compose.yaml`). Run `git pull` before `./update.sh`, so the
+  server gets it.
+- The server reads a `.env` file with Node.js's own reader instead of the
+  dotenv package. A `.env` file that's there but can't be read now stops the
+  server at start-up, rather than being skipped. The Docker server, which
+  has no such file, is unaffected.
+- Dependency updates, including Vite 8.4.4, whose bundler now also builds
+  the service worker.
+
 ## 1.11.0 — 2026-12-12
 
 ### Players
