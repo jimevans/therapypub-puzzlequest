@@ -1,6 +1,5 @@
 import { createPrivateKey } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { config as loadEnvironmentFile } from "dotenv";
 import { z } from "zod";
 import { environmentFile } from "./paths.js";
 
@@ -374,10 +373,15 @@ export function parseConfig(
 /** Where the settings came from, for the log when the server starts. */
 export let configSource = "process.env";
 if (process.env.NODE_ENV !== "test") {
-  // quiet: the server logs where its settings came from instead.
-  const result = loadEnvironmentFile({ path: environmentFile, quiet: true });
-  if (!("error" in result)) {
+  // Node's own .env reader, which leaves variables already set alone. There
+  // may be no file: the Docker server passes its settings as variables.
+  try {
+    process.loadEnvFile(environmentFile);
     configSource = `${environmentFile} and process.env`;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw err;
+    }
   }
 }
 

@@ -2,8 +2,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
-import { rolldown } from "rolldown";
-import { type Plugin, defineConfig } from "vite";
+import { type Plugin, build, defineConfig } from "vite";
 
 /** The API server, which `npm run dev` starts, for `npm run dev:web`. */
 const API_SERVER = "http://localhost:3000";
@@ -51,11 +50,28 @@ function serviceWorker(): Plugin {
       firstLoad = [...found].map((file) => `/${file}`).sort();
     },
     async writeBundle(options) {
-      const build = await rolldown({
-        input: path.resolve(import.meta.dirname, "src/serviceWorker/sw.ts"),
+      // A build of its own, through Vite, so that it uses Vite's bundler: the
+      // app's settings and plugins don't apply (configFile: false).
+      const result = await build({
+        configFile: false,
+        root: import.meta.dirname,
+        publicDir: false,
+        logLevel: "warn",
+        build: {
+          write: false,
+          minify: true,
+          copyPublicDir: false,
+          rolldownOptions: {
+            input: path.resolve(import.meta.dirname, "src/serviceWorker/sw.ts"),
+            output: { format: "iife" },
+          },
+        },
       });
-      const { output } = await build.generate({ format: "iife", minify: true });
-      await build.close();
+      // One input, not watched: one output.
+      if (Array.isArray(result) || !("output" in result)) {
+        throw new Error("The service worker's build gave no single output");
+      }
+      const { output } = result;
       const info = {
         // Changes whenever a built file does, since their names do.
         version: createHash("sha256")
