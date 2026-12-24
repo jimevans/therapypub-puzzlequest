@@ -61,7 +61,7 @@ services:
     logging: *logging
 
   seaweedfs:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.59
     restart: unless-stopped
     command:
       - mini
