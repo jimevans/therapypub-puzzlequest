@@ -41,8 +41,8 @@ jobs:
       # the release's checksum.
       - name: S3 test server
         env:
-          SEAWEEDFS_VERSION: "4.57"
-          SEAWEEDFS_SHA256: e20d33496bb982551add00186127794731c61933f49d50e3c37ffbc80853cee9
+          SEAWEEDFS_VERSION: "4.59"
+          SEAWEEDFS_SHA256: 6d4d63ecde9772b34aea4a23d159179dab050ad5d0163d2718d619c88728d8ab
         run: |
           curl -sSfL -o "$RUNNER_TEMP/seaweedfs.tar.gz" \
             "https://github.com/seaweedfs/seaweedfs/releases/download/$SEAWEEDFS_VERSION/linux_amd64.tar.gz"
