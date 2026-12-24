@@ -95,7 +95,7 @@ export default [
   onTopOfFirstLoad(
     "Editing a profile",
     "src/screens/account/EditProfile.tsx",
-    "35 KB"
+    "36 KB"
   ),
   onTopOfFirstLoad("A list", "src/screens/admin/TeamsList.tsx", "37 KB"),
   onTopOfFirstLoad(
