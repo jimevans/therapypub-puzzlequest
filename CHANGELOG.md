@@ -8,6 +8,16 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.11.2 — 2026-12-24
+
+### Running the site
+
+- Puzzle media's bucket server, SeaweedFS, is version 4.59 (in
+  `deploy/compose.yaml`). Run `git pull` before `./update.sh`, so the
+  server gets it.
+- Dependency updates, including react-hook-form 7.94, which fixes a number
+  of bugs in the web app's forms.
+
 ## 1.11.1 — 2026-12-17
 
 ### Running the site
