@@ -8,6 +8,17 @@ description at `/api/v1/openapi.json`.
 
 ## Unreleased
 
+## 1.11.3 — 2026-12-31
+
+### Running the site
+
+- Email is sent with nodemailer 11, which refuses a malformed address
+  instead of guessing at it. `PQ_EMAIL_FROM` must be a valid address, such
+  as `Quest Offscreen <no-reply@example.com>`, or no email is sent: after
+  updating, request a password reset to check that it arrives.
+- Dependency updates, including mongoose 9.13.7 and version 6 of the
+  Barlow fonts, which look the same.
+
 ## 1.11.2 — 2026-12-24
 
 ### Running the site
