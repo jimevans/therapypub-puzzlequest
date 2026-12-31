@@ -32,11 +32,16 @@ describe("the web app", () => {
     await browser.url("/login");
     await expect($("#login")).toBeDisplayed();
 
-    const fontLoaded = await browser.execute(async () => {
+    // Checked with letters, since check() otherwise tries a space, which the
+    // fonts list in files for other alphabets too, and those never download.
+    const fontsLoaded = await browser.execute(async () => {
       await document.fonts.ready;
-      return document.fonts.check('700 16px "Barlow Condensed"');
+      return {
+        display: document.fonts.check('700 16px "Barlow Condensed"', "Signin"),
+        body: document.fonts.check("400 16px Barlow", "Signin"),
+      };
     });
-    expect(fontLoaded).toBe(true);
+    expect(fontsLoaded).toEqual({ display: true, body: true });
     const buttonColor = await $("#login").getCSSProperty("background-color");
     expect(buttonColor.parsed.hex).toBe("#6a2c91");
     // React Aria's rule, moved to the stylesheet so the policy allows it. Chrome
